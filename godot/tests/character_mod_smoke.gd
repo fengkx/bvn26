@@ -93,6 +93,40 @@ func _check_custom_only(picker, menu: CharacterSelection, base_cards: Array) -> 
 	assert(menu.cards == base_cards and menu.mods == [null, null])
 
 
+func _check_local_modes(game, pack: Pack) -> void:
+	var menu: CharacterSelection = game.character_selection
+	for mode in [2, 4, 1]:
+		game._goto_menu()
+		game._goto_character_selection(mode)
+		assert(game.can_pick_mods() and menu.can_edit_mods())
+		assert(menu.cards.size() == 43)
+		for phase in 2:
+			assert(menu.phase == phase)
+			for slot in (1 if mode == 1 else 2):
+				assert(menu.enabled[slot])
+				if phase == 0:
+					menu.pick_at(menu._cards.back().position + Vector2(23, 23), slot)
+					assert(menu.mods[slot] == pack)
+				menu.pick_at(menu._cards[menu.selected[slot]].position + Vector2(23, 23), slot)
+				assert(not menu.enabled[slot] and not menu.can_edit_mods())
+				await create_timer(0.62).timeout
+		if mode == 1:
+			while is_instance_valid(game._pack_screen):
+				await process_frame
+			assert(game.naruto is Custom and game.naruto.pack == pack)
+			game.arcade.stage += 1
+			await game._start_arcade_stage()
+			assert(not game.ichigo is Custom)
+		else:
+			assert(game.session.root_label == "地图")
+			await game._on_map_confirmed(game.map_selection.selected_stage())
+			assert(game.ichigo is Custom and game.ichigo.pack == pack)
+		assert(game.naruto is Custom and game.naruto.pack == pack)
+		for frame in 5:
+			game._physics_process(1.0 / 30)
+		print("LOCAL_MOD_MODE_OK ", mode)
+
+
 func _run() -> void:
 	var raw := FileAccess.get_file_as_bytes("res://../examples/naiwa.bvnchar")
 	var decoded := Pack.new()
@@ -321,8 +355,7 @@ func _run() -> void:
 	game.naruto.play_source_frame(174)
 	await process_frame
 	assert(game.naruto.pose_cell() == 8)
-	game._goto_character_selection(2)
-	assert(not game.can_pick_mods() and menu.mods == [null, null])
+	await _check_local_modes(game, picker.packs.back())
 	game._goto_menu()
 	for player in game.find_children("*", "AudioStreamPlayer", true, false):
 		player.stop()

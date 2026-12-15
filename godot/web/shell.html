@@ -438,7 +438,6 @@ body:has(#mod-manager[open]) { overflow: hidden; }
     #toolbar { gap: 8px; justify-content: center; }
     #toolbar button { padding-inline: 8px; }
     #mods-toggle svg { display: none; }
-    #mod-manager #mods-save { padding-inline: 8px; }
 }
 @media (max-height: 480px) {
     #mod-manager header, #mod-manager footer { padding-block: 4px; }
@@ -551,7 +550,7 @@ body:has(#mod-manager[open]) { overflow: hidden; }
                 <button type="button" id="mods-close" class="mod-quiet" aria-label="取消更改并关闭">×</button>
             </header>
             <div id="mod-scroll">
-                <p id="mods-hint">仅用于本地双人对战。勾选后头像会出现在原选人网格。点头像预览，再点确认，先选 P1 再选 P2。</p>
+                <p id="mods-hint">适用于所有本地模式。应用后，角色会出现在选人画面右上角。</p>
                 <div class="mod-heading"><b>可用角色</b><span id="mod-total"></span></div>
                 <div id="mod-list"></div>
                 <input id="mods-file" type="file" accept=".bvnchar" hidden>
@@ -561,8 +560,7 @@ body:has(#mod-manager[open]) { overflow: hidden; }
             <footer>
                 <div id="mod-message" role="status" aria-live="polite"></div>
                 <button type="button" id="mods-reset" class="mod-quiet">全不选</button>
-                <button type="button" id="mods-save">仅应用</button>
-                <button type="button" id="mods-apply">应用并选人</button>
+                <button type="button" id="mods-apply">应用</button>
             </footer>
         </dialog>
         <p id="feedback" role="status" aria-live="polite"></p>
@@ -1019,7 +1017,6 @@ body:has(#mod-manager[open]) { overflow: hidden; }
         const upload = byId('mods-upload');
         const message = byId('mod-message');
         const apply = byId('mods-apply');
-        const save = byId('mods-save');
         const reset = byId('mods-reset');
         let send, maxBytes, limit, pending, busy = false;
         let state = {}, active = [], draft = [];
@@ -1057,10 +1054,7 @@ body:has(#mod-manager[open]) { overflow: hidden; }
         function sync() {
             const count = draft.filter(item => item.checked).length;
             byId('mod-total').textContent = '已选 ' + count + ' / ' + limit;
-            const enter = state.phase === 'menu' && count > 0;
-            apply.textContent = enter ? '应用并选人' : count ? '应用' : active.length ? '恢复原版' : '完成';
-            save.hidden = !enter;
-            apply.disabled = save.disabled = busy || count > limit;
+            apply.disabled = busy || count > limit;
             reset.disabled = busy || count === 0;
             upload.disabled = busy;
             byId('mods-close').disabled = busy;
@@ -1169,22 +1163,20 @@ body:has(#mod-manager[open]) { overflow: hidden; }
                 status(item.checked ? '已选中「' + item.name + '」' : '已导入，取消一项后可勾选新角色');
             });
         };
-        function commit(enter) {
+        apply.onclick = () => {
             edit(async () => {
                 const chosen = draft.filter(item => item.checked);
-                await request('apply', {ids:chosen.map(item => item.id), enter});
+                await request('apply', {ids:chosen.map(item => item.id)});
                 active = chosen;
                 byId('mods-count').textContent = active.length || '';
                 modal.close();
                 canvas.focus({preventScroll:true});
             });
-        }
-        apply.onclick = () => commit(state.phase === 'menu');
-        save.onclick = () => commit(false);
+        };
         window.bvnModsState = json => {
             state = JSON.parse(json);
             toggle.hidden = !['menu','fighter'].includes(state.phase);
-            toggle.disabled = !send || (state.phase === 'fighter' && !state.enabled.every(Boolean));
+            toggle.disabled = !send || (state.phase === 'fighter' && !state.editable);
         };
         for (const type of ['keydown','keyup']) modal.addEventListener(type, event => event.stopPropagation());
     })();

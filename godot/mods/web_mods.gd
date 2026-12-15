@@ -33,7 +33,7 @@ func _phase() -> String:
 		return ""
 	if game.session.root_label == "MENU" and game.title_menu.pending_item.is_empty():
 		return "menu"
-	if game.session.modo != 3:
+	if not game.local_mods_allowed():
 		return ""
 	if game.session.root_label == "选人画面":
 		return "fighter" if game.character_selection.phase == 0 else "helper"
@@ -50,6 +50,7 @@ func _process(_delta: float) -> void:
 	var state := {"phase": phase}
 	if phase == "fighter":
 		state.enabled = picker.game.character_selection.enabled
+		state.editable = picker.game.character_selection.can_edit_mods()
 	var signature := JSON.stringify(state)
 	if signature == last_state:
 		return
@@ -80,8 +81,8 @@ func _command(args: Array) -> void:
 		draft.clear()
 		_reply()
 		return
-	if phase != "menu" and (phase != "fighter" or picker.game.character_selection.enabled != [true, true]):
-		_reply("请在主菜单或双方确认角色前管理 Mod")
+	if phase != "menu" and (phase != "fighter" or not picker.game.character_selection.can_edit_mods()):
+		_reply("请在主菜单或确认角色前管理 Mod")
 		return
 	if request.get("action") == "open":
 		draft = library.duplicate()
@@ -115,12 +116,12 @@ func _command(args: Array) -> void:
 				draft.erase(request.get("id"))
 			_reply()
 		"apply":
-			_apply(request, phase)
+			_apply(request)
 		_:
 			_reply("未知操作")
 
 
-func _apply(request: Dictionary, phase: String) -> void:
+func _apply(request: Dictionary) -> void:
 	var ids = request.get("ids")
 	if not ids is Array or ids.size() > picker.capacity():
 		_reply("最多同时加载 %d 个角色" % picker.capacity())
@@ -135,7 +136,5 @@ func _apply(request: Dictionary, phase: String) -> void:
 	draft.clear()
 	editing = false
 	picker.activate(active)
-	if phase == "menu" and request.get("enter") == true and not active.is_empty():
-		picker.game._goto_character_selection(3)
 	last_state = ""
 	_reply()

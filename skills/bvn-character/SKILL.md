@@ -1,6 +1,6 @@
 ---
 name: bvn-character
-description: Create, tune, validate and package original fighters for the BVN 2.6 Godot local Versus mod loader. Use for .bvnchar files, playable character mods, sprite atlases, move timing, custom super portraits and attack animations, including requests like 制作类似奶蛙的角色 Mod. Requires no game checkout to build.
+description: Create, tune, validate and package original fighters for the BVN 2.6 Godot local character mod loader. Use for .bvnchar files, playable character mods, sprite atlases, move timing, custom super portraits and attack animations, including requests like 制作类似奶蛙的角色 Mod. Requires no game checkout to build.
 ---
 
 # Build a playable fighter
@@ -19,4 +19,4 @@ python3 scripts/character.py check ../mochi
 python3 scripts/character.py pack ../mochi ../mochi.bvnchar
 ~~~
 
-In the Web game open 角色 Mod in the main menu, choose 从本机导入 .bvnchar, then 应用并选人. Use the original character grid. Enabled packs appear in a dedicated MOD row at the upper right, in list order from right to left. No built-in character is required. Tap a portrait to move the cursor, then tap the highlighted portrait to confirm, first P1 then P2. The built-in example is opt-in. Remove an older local package before importing the same ID again. 全不选 followed by 恢复原版 disables all mods. In the native desktop build import on the local Versus character screen and click the portrait for P1 or right-click for P2. Keyboard users navigate and confirm with the original controls. Packaging never requires editing the game or installing this skill on the player's machine.
+In the Web game open 角色 Mod in the main menu, choose 从本机导入 .bvnchar, then 应用. Choose any local mode from the menu. Use the original character grid. Enabled packs appear in a dedicated MOD row at the upper right, in list order from right to left. No built-in character is required. Tap a portrait to move the cursor, then tap the highlighted portrait to confirm, first P1 then P2 when available. The built-in example is opt-in. Remove an older local package before importing the same ID again. 全不选 followed by 应用 disables all mods. In the native desktop build import on any local character screen and click the portrait for the active side. In VS MODE you can also right-click for P2. Keyboard users navigate and confirm with the original controls. Packaging never requires editing the game or installing this skill on the player's machine.

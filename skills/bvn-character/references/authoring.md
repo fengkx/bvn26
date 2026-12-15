@@ -1,6 +1,6 @@
 # Portable character contract
 
-Use the BVN 2.6 Godot build with the v2 mod loader. Local Versus only. The in-session roster accepts eight packs including the built-in example. The CLI consumes exactly fighter.json and atlas.png. A package is a little-endian uint32 header length, UTF-8 JSON (up to 65536 bytes) then PNG (up to 4194304 bytes). No executable code, external resources or audio. Never rename a zip to .bvnchar.
+Use the BVN 2.6 Godot build with the v2 mod loader. All local modes are supported. The in-session roster accepts eight packs including the built-in example. The CLI consumes exactly fighter.json and atlas.png. A package is a little-endian uint32 header length, UTF-8 JSON (up to 65536 bytes) then PNG (up to 4194304 bytes). No executable code, external resources or audio. Never rename a zip to .bvnchar.
 
 ## V2
 

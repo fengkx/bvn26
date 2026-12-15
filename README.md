@@ -82,7 +82,7 @@
 
 ## 自制角色
 
-本地双人对战支持[角色 Mod](docs/CHARACTER_MODS.md)。在网页工具栏打开「角色 Mod」，勾选奶蛙或导入[星豆示例](examples/starbot.bvnchar)。也可以把 [bvn-character Skill](skills/bvn-character/SKILL.md) 交给 AI 制作角色。
+单人闯关、VS COM、VS MODE 和 Training 都支持[角色 Mod](docs/CHARACTER_MODS.md)。在网页工具栏打开「角色 Mod」，勾选奶蛙或导入[星豆示例](examples/starbot.bvnchar)。也可以把 [bvn-character Skill](skills/bvn-character/SKILL.md) 交给 AI 制作角色。
 
 ## 参与开发
 

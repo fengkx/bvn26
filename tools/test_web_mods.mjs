@@ -78,7 +78,9 @@ try {
         await el('#mods-file').setInputFiles(example);
         await el('#mod-message[data-error=true]').waitFor();
         assert.match(await el('#mod-message').textContent(), /ID/);
-        await tap('#mods-save');
+        assert.equal(await el('#mods-apply').textContent(), '应用');
+        assert.equal(await el('#mods-save').count(), 0);
+        await tap('#mods-apply');
         await tap('#mods-toggle');
         await tap('#mods-reset');
         await tap('#mods-apply');
@@ -105,7 +107,41 @@ try {
             await page.waitForTimeout(250);
         };
         await tap('#mods-apply');
-        await phase('fighter');
+        await el('#mod-manager').waitFor({state:'hidden'});
+        await el('#mods-toggle:enabled').waitFor();
+        assert.equal(await page.evaluate(() => window.selection?.phase), undefined);
+        const press = async key => {
+            await page.keyboard.press(key, {delay:100});
+            await page.waitForTimeout(650);
+        };
+        for (const [mode, steps] of [['single', 0], ['vs-com', 1], ['training', 3], ['versus', 2]]) {
+            // The title controller is recreated on frame 63 after returning.
+            await page.waitForTimeout(3200);
+            await el('#canvas').focus();
+            for (let i = 0; i < steps; ++i) await press('s');
+            await press('j');
+            if (mode === 'single') {
+                // The Single Play tutorial accepts a skip after frame 15.
+                await page.waitForTimeout(1400);
+                await press('j');
+            }
+            await phase('fighter');
+            assert.deepEqual(await page.evaluate(() => window.selection.enabled), [true, mode === 'versus']);
+            await el('#mods-toggle:enabled').waitFor();
+            if (mode === 'versus') break;
+            await pick(441, 116);
+            await pick(441, 116);
+            await page.waitForFunction(() => !window.selection.enabled[0]);
+            if (mode !== 'single') {
+                await page.waitForFunction(() => window.selection.enabled[1]);
+                await pick(497, 116);
+                await shot('mod-' + mode);
+                await pick(497, 116);
+            }
+            await phase('helper');
+            await press('k');
+            await phase('menu');
+        }
         assert.equal(await el('#mod-dock').count(), 0);
         await page.setViewportSize({width:375,height:740});
         await page.waitForTimeout(1800);

@@ -582,10 +582,14 @@ var _pending_helpers: Array = []
 var _pending_mods: Array = [null, null]
 
 
-func can_pick_mods() -> bool:
-	return not presentation_only and session.root_label == "选人画面" and session.modo == 3 \
-		and character_selection.phase == 0 and input_recording_path.is_empty() and not match_input.playback \
+func local_mods_allowed() -> bool:
+	return not presentation_only and session.modo in [1, 2, 3, 4] \
+		and input_recording_path.is_empty() and not match_input.playback \
 		and not get_meta("online_modal_open", false)
+
+
+func can_pick_mods() -> bool:
+	return local_mods_allowed() and session.root_label == "选人画面" and character_selection.phase == 0
 
 
 func needs_battle_packs(ids: Array) -> bool:
@@ -620,21 +624,21 @@ func _fighter_resources(labels: Array) -> Array:
 
 
 func _on_characters_confirmed(fighters: Array, helpers: Array, show_intro := false) -> void:
+	_pending_fighters.clear()
+	_pending_helpers.clear()
+	_pending_mods = [null, null]
+	if local_mods_allowed():
+		_pending_mods = character_selection.mods.duplicate()
+		# Resolve the base packs before the Web loader schedules its downloads.
+		for i in 2:
+			if _pending_mods[i] != null:
+				fighters[i] = _selection_id_for_resource("fighters", _pending_mods[i].data.template)
 	if session.modo == 1:
 		arcade.player = fighters[0]
 		arcade.helper = helpers[0]
 		character_selection.leave()
 		_start_arcade_stage(show_intro)
 		return
-	_pending_fighters.clear()
-	_pending_helpers.clear()
-	_pending_mods = [null, null]
-	if session.modo == 3 and input_recording_path.is_empty() and not match_input.playback:
-		_pending_mods = character_selection.mods.duplicate()
-		# Resolve the base packs before the Web loader schedules its downloads.
-		for i in 2:
-			if _pending_mods[i] != null:
-				fighters[i] = _selection_id_for_resource("fighters", _pending_mods[i].data.template)
 	var ids := _fighter_resources(fighters)
 	if needs_battle_packs(ids):
 		var bridge = JavaScriptBridge.get_interface("bvnBattlePacks")
@@ -658,11 +662,11 @@ func _start_arcade_stage(show_intro := false) -> void:
 	var ids := _fighter_resources(target.fighters)
 	if not opponent_form.is_empty(): ids[1] = opponent_form.id
 	_web_checkpoint("preparing_arcade_stage", target)
-	if not await prepare_battle_packs(ids, target.fighters, self, show_intro):
+	if not await prepare_battle_packs(ids, target.fighters, self, show_intro, _pending_mods):
 		_goto_character_selection(1)
 		return
 	_web_checkpoint("loading_arcade_fighters", target)
-	_replace_selected_actors([arcade.player, encounter.fighter], [arcade.helper, encounter.helper], opponent_form)
+	_replace_selected_actors([arcade.player, encounter.fighter], [arcade.helper, encounter.helper], opponent_form, _pending_mods)
 	_web_checkpoint("loading_arcade_map", target)
 	_load_selected_stage(encounter.map)
 	_enter_current_fight(1)
@@ -873,6 +877,7 @@ func _return_to_title() -> void:
 
 
 func _goto_menu() -> void:
+	_pending_mods = [null, null]
 	arcade.reset_run()
 	_clear_battle_view()
 

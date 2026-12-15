@@ -200,6 +200,10 @@ func refresh_mods() -> void:
 	_update_view()
 
 
+func can_edit_mods() -> bool:
+	return phase == 0 and enabled[0] and (mode != 3 or enabled[1])
+
+
 func pick_at(point: Vector2, player: int) -> void:
 	if not enabled[player]:
 		return
@@ -208,7 +212,8 @@ func pick_at(point: Vector2, player: int) -> void:
 			continue
 		if selected[player] == index:
 			repeats[player] = int(spec.repeat_frames)
-			tick({"confirm": true} if player == 0 else {}, {"confirm": true} if player == 1 else {})
+			var use_p2 := mode == 3 and player == 1
+			tick({} if use_p2 else {"confirm": true}, {"confirm": true} if use_p2 else {})
 		else:
 			var grid: Array = cards[index].grid
 			if _select_grid(Vector2i(grid[0], grid[1]), player):
