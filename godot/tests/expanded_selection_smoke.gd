@@ -19,11 +19,22 @@ func _run() -> void:
 		for texture: String in portraits[name].textures:
 			assert(FileAccess.file_exists("res://generated/main/character_selection/" + texture))
 	assert(footer.has("鼬"), "Missing selectable helper footer name: 鼬")
-	assert(available.fighters == {
+	for phase in 2:
+		var source: Array = scene.character_selection.spec.phases[phase].cards
+		var roster: Dictionary = available.fighters if phase == 0 else available.helpers
+		assert(roster.size() == (40 if phase == 0 else 26))
+		assert(roster.size() == source.size())
+		for card in source:
+			assert(roster.has(card.id))
+	var expected := {
 		"鸣人": "minren", "一护": "yihu", "日番谷": "rifagu",
 		"佐助": "sasuke", "卡卡西": "kakashi", "恋次": "renji",
-	})
-	assert(available.helpers == {"我爱罗": "woailuo", "魂": "kon", "鼬": "you"})
+	}
+	for id in expected:
+		assert(available.fighters[id] == expected[id])
+	var helpers := {"我爱罗": "woailuo", "魂": "kon", "鼬": "you"}
+	for id in helpers:
+		assert(available.helpers[id] == helpers[id])
 
 	scene._goto_character_selection(3)
 	scene._on_characters_confirmed(["佐助", "恋次"], ["鼬", "魂"])

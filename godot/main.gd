@@ -18,7 +18,8 @@ var presentation_only := false
 @onready var key_settings: KeySettings = null if presentation_only else %KeySettings
 @onready var combo_hud: ComboHud = null if presentation_only else %ComboHud
 @onready var black_mu: ScriptedTimelinePreview = null if presentation_only else %BlackMu
-@onready var ts_face: TimelinePreview = null if presentation_only else %TsFace
+const SuperBanner := preload("res://mods/super_banner.gd")
+@onready var ts_face: SuperBanner = null if presentation_only else %TsFace
 
 var countdown: MatchCountdown
 var timeout_timeline: KoTimeline
@@ -30,6 +31,7 @@ var config_menu: ConfigMenu
 var pause_menu: BattlePauseMenu
 var player_markers: Array[TimelinePreview] = []
 var health_hud: HealthHud
+const ModFighter := preload("res://mods/mod_fighter.gd")
 var character_selection: CharacterSelection
 var map_selection: MapSelection
 const ArcadeScreen := preload("res://arcade_screen.gd")
@@ -321,6 +323,8 @@ func _fail_if_streams_diverged() -> bool:
 
 
 func arm_input_recording(path: String) -> String:
+	if naruto is ModFighter or ichigo is ModFighter or (character_selection != null and character_selection.mods != [null, null]):
+		return "Recording is unavailable for local mods"
 	if physics_tick != 0 or session.root_label == "游戏场景" or match_input.playback or path.is_empty():
 		return "Recording must be armed before a fresh match, with an output path"
 	input_recording_path = path
@@ -575,6 +579,17 @@ func _goto_character_selection(modo: int) -> void:
 var _pack_screen: Control
 var _pending_fighters: Array = []
 var _pending_helpers: Array = []
+var _pending_mods: Array = [null, null]
+
+
+func local_mods_allowed() -> bool:
+	return not presentation_only and session.modo in [1, 2, 3, 4] \
+		and input_recording_path.is_empty() and not match_input.playback \
+		and not get_meta("online_modal_open", false)
+
+
+func can_pick_mods() -> bool:
+	return local_mods_allowed() and session.root_label == "选人画面" and character_selection.phase == 0
 
 
 func needs_battle_packs(ids: Array) -> bool:
@@ -586,11 +601,12 @@ func needs_battle_packs(ids: Array) -> bool:
 	return false
 
 
-func prepare_battle_packs(ids: Array, labels: Array, parent: Control, show_intro := false) -> bool:
+func prepare_battle_packs(ids: Array, labels: Array, parent: Control, show_intro := false, mods: Array = []) -> bool:
 	if not show_intro and not needs_battle_packs(ids): return true
 	if is_instance_valid(_pack_screen): return false
 	_pack_screen = preload("res://battle_pack_loading.gd").new()
 	_pack_screen.session = session
+	_pack_screen.mods = mods
 	parent.add_child(_pack_screen)
 	stage_sound.stop()
 	var loaded: bool = await _pack_screen.prepare(ids, labels)
@@ -608,14 +624,21 @@ func _fighter_resources(labels: Array) -> Array:
 
 
 func _on_characters_confirmed(fighters: Array, helpers: Array, show_intro := false) -> void:
+	_pending_fighters.clear()
+	_pending_helpers.clear()
+	_pending_mods = [null, null]
+	if local_mods_allowed():
+		_pending_mods = character_selection.mods.duplicate()
+		# Resolve the base packs before the Web loader schedules its downloads.
+		for i in 2:
+			if _pending_mods[i] != null:
+				fighters[i] = _selection_id_for_resource("fighters", _pending_mods[i].data.template)
 	if session.modo == 1:
 		arcade.player = fighters[0]
 		arcade.helper = helpers[0]
 		character_selection.leave()
 		_start_arcade_stage(show_intro)
 		return
-	_pending_fighters.clear()
-	_pending_helpers.clear()
 	var ids := _fighter_resources(fighters)
 	if needs_battle_packs(ids):
 		var bridge = JavaScriptBridge.get_interface("bvnBattlePacks")
@@ -624,7 +647,8 @@ func _on_characters_confirmed(fighters: Array, helpers: Array, show_intro := fal
 		_pending_fighters = fighters.duplicate()
 		_pending_helpers = helpers.duplicate()
 	else:
-		_replace_selected_actors(fighters, helpers)
+		_replace_selected_actors(fighters, helpers, {}, _pending_mods)
+		_pending_mods = [null, null]
 	character_selection.leave()
 	_goto_map_selection(session.modo, str(helpers[1]))
 
@@ -638,11 +662,11 @@ func _start_arcade_stage(show_intro := false) -> void:
 	var ids := _fighter_resources(target.fighters)
 	if not opponent_form.is_empty(): ids[1] = opponent_form.id
 	_web_checkpoint("preparing_arcade_stage", target)
-	if not await prepare_battle_packs(ids, target.fighters, self, show_intro):
+	if not await prepare_battle_packs(ids, target.fighters, self, show_intro, _pending_mods):
 		_goto_character_selection(1)
 		return
 	_web_checkpoint("loading_arcade_fighters", target)
-	_replace_selected_actors([arcade.player, encounter.fighter], [arcade.helper, encounter.helper], opponent_form)
+	_replace_selected_actors([arcade.player, encounter.fighter], [arcade.helper, encounter.helper], opponent_form, _pending_mods)
 	_web_checkpoint("loading_arcade_map", target)
 	_load_selected_stage(encounter.map)
 	_enter_current_fight(1)
@@ -673,13 +697,19 @@ func _on_arcade_action(action: String, show_intro := false) -> void:
 			arcade.open("ending")
 
 
-func _replace_selected_actors(fighters: Array, helpers: Array, opponent_form: Dictionary = {}) -> void:
+func _replace_selected_actors(fighters: Array, helpers: Array, opponent_form: Dictionary = {}, mods: Array = [null, null]) -> void:
 	_stop_combat_drivers()
 	var replacements: Array[FighterRuntime] = []
 	var helper_replacements: Array[HelperRuntime] = []
 	for i in 2:
 		var old: FighterRuntime = naruto if i == 0 else ichigo
-		var fighter := FighterRuntime.new()
+		var fighter: FighterRuntime
+		if mods[i] == null:
+			fighter = FighterRuntime.new()
+		else:
+			var custom := ModFighter.new()
+			custom.pack = mods[i]
+			fighter = custom
 		fighter.disabled_actions = ["万解"]
 		if i == 1 and not opponent_form.is_empty():
 			fighter.fighter_directory = "res://generated/forms/" + str(opponent_form.id)
@@ -700,7 +730,6 @@ func _replace_selected_actors(fighters: Array, helpers: Array, opponent_form: Di
 		fighter.unique_name_in_owner = true
 		fighter.super_runtime = super_runtime
 		fighter.ko_requested.connect(_on_ko_requested)
-		fighter.hit_effect_requested.connect(_spawn_hit_effect)
 		fighter.screen_flash_requested.connect(_start_screen_flash)
 		fighter.combo_hud_requested.connect(_play_combo_hud)
 		fighter.super_event_applied.connect(_on_selected_super_event.bind(fighter))
@@ -722,6 +751,17 @@ func _replace_selected_actors(fighters: Array, helpers: Array, opponent_form: Di
 	_set_diagnostic_actor(ichigo, "p2")
 	health_hud.fighters = [naruto, ichigo]
 	health_hud.set_fighter_portraits([fighters[0], opponent_form.get("portrait", fighters[1])])
+	ts_face.actors.clear()
+	for i in 2:
+		var receiver := replacements[1 - i]
+		var attacker := replacements[i]
+		if attacker is ModFighter:
+			receiver.hit_effect_requested.connect(attacker.route_impact.bind(receiver, _spawn_hit_effect))
+		else:
+			receiver.hit_effect_requested.connect(_spawn_hit_effect)
+		if mods[i] != null:
+			health_hud.portrait_textures[i] = mods[i].portrait()
+			ts_face.actors["face_p%d" % (i + 1)] = replacements[i]
 	naruto_energy.set_helper(naruto_helper.helper_id)
 	ichigo_energy.set_helper(ichigo_helper.helper_id)
 
@@ -742,7 +782,7 @@ func configure_diagnostic_roster(players: Dictionary) -> String:
 		and ichigo.fighter_directory.get_file() == str(character_selection.available.fighters[fighter_ids[1]])
 	var same_helpers := naruto_helper.helper_directory.get_file() == str(character_selection.available.helpers[helper_ids[0]]) \
 		and ichigo_helper.helper_directory.get_file() == str(character_selection.available.helpers[helper_ids[1]])
-	if not same_fighters or not same_helpers:
+	if not same_fighters or not same_helpers or naruto is ModFighter or ichigo is ModFighter:
 		_replace_selected_actors(fighter_ids, helper_ids)
 	return ""
 
@@ -774,10 +814,11 @@ func _goto_map_selection(modo: int, p2_helper := "") -> void:
 
 func _on_map_confirmed(stage_id: String, show_intro := false) -> void:
 	if not _pending_fighters.is_empty():
-		if not await prepare_battle_packs(_fighter_resources(_pending_fighters), _pending_fighters, self, show_intro):
+		if not await prepare_battle_packs(_fighter_resources(_pending_fighters), _pending_fighters, self, show_intro, _pending_mods):
 			map_selection.enabled = true
 			return
-		_replace_selected_actors(_pending_fighters, _pending_helpers)
+		_replace_selected_actors(_pending_fighters, _pending_helpers, {}, _pending_mods)
+		_pending_mods = [null, null]
 		_pending_fighters.clear()
 		_pending_helpers.clear()
 	_load_selected_stage(stage_id)
@@ -836,6 +877,7 @@ func _return_to_title() -> void:
 
 
 func _goto_menu() -> void:
+	_pending_mods = [null, null]
 	arcade.reset_run()
 	_clear_battle_view()
 
@@ -1124,6 +1166,9 @@ func _advance_fight(recorded_events: Array = [], root_observer: Callable = Calla
 	source_callbacks.dispatch(physics_tick)
 	if not _fail_if_streams_diverged():
 		return
+	for actor in fighters:
+		if actor is ModFighter:
+			actor.tick_mod()
 	if ko_terminal_pending:
 		if not has_meta("rollback_terminal_barrier"):
 			_ko_return_to_fixed_selection()
@@ -1697,6 +1742,9 @@ func _prepare_form_root_owner() -> void:
 
 
 func _configure_fighter_forms(fighter: FighterRuntime, driver: Node) -> void:
+	# A package owns its poses and attack overrides only for its declared template.
+	if fighter is ModFighter:
+		return
 	var selected_form := _initial_fighter_form(fighter)
 	var base_directory := fighter.fighter_directory
 	var parent_frame := 1
@@ -1829,6 +1877,8 @@ func _player_visual_service(service: String, args: Array) -> Variant:
 
 
 func _fighter_visual_service(actor: FighterRuntime, service: String, _args: Array) -> Variant:
+	if actor is ModFighter and actor.replaces_visual(service):
+		return null
 	if service == "showdow":
 		if ShadowSnapshot.should_capture(actor):
 			var shadow := ShadowSnapshot.new()
@@ -2111,12 +2161,15 @@ func _on_hit_fx_resume() -> void:
 	super_presentation.resume_black_stg()
 
 
-func _spawn_hit_effect(effect_name: String, source_position: Vector2, source_facing: int, offset_y: float = -25.0) -> void:
+func _spawn_hit_effect(
+	effect_name: String, source_position: Vector2, source_facing: int,
+	offset_y: float = -25.0, custom: HitEffectRuntime = null
+) -> void:
 	if not FileAccess.file_exists("res://generated/effects/%s/timeline.json" % effect_name):
 		# Compiled but not imported yet: bdxg element tiers
 		# (XG_fire/ice/leidian/stone).
 		return
-	var effect := HitEffectRuntime.new()
+	var effect := custom if custom != null else HitEffectRuntime.new()
 	effect.auto_advance = false
 	effect.defer_initial_frame = true
 	effect.source_random = source_random

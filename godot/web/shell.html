@@ -383,6 +383,75 @@ html:has(#player.touch-fullscreen), body:has(#player.touch-fullscreen) { overflo
 #touch-settings input { flex: 1; max-width: 155px; min-width: 50px; accent-color: #ed7358; }
 #touch-settings label { margin-right: auto; }
 #touch-settings output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+#mods-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+#mods-toggle[hidden], #mod-manager [hidden] { display: none; }
+#mods-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+#mods-count { background: #bc3028; padding: 1px 6px; font-size: 12px; }
+#mods-count:empty { display: none; }
+#mod-manager {
+    box-sizing: border-box; width: min(500px, 94vw); max-width: none; max-height: 92dvh;
+    padding: 0; border: 1px solid #76534a; border-top: 3px solid #e34238;
+    color: #f5efea; background: #181314; box-shadow: 0 24px 110px #000b;
+    overflow: hidden; color-scheme: dark;
+}
+#mod-manager[open] { display: flex; flex-direction: column; }
+#mod-manager::backdrop { background: #090607bd; backdrop-filter: blur(5px); }
+body:has(#mod-manager[open]) { overflow: hidden; }
+#mod-manager header, #mod-manager footer, .mod-heading, .mod-row, .mod-row label {
+    display: flex; align-items: center; gap: 12px;
+}
+#mod-manager header { padding: 15px 18px 12px 24px; background: linear-gradient(115deg,#4b1b19,transparent 72%); }
+#mod-manager h2 { margin: 0 auto 0 0; font-size: 22px; font-style: italic; }
+#mod-manager button { min-height: 44px; padding: 8px 14px; touch-action: manipulation; }
+#mod-manager .mod-quiet { transform: none; padding: 0 8px; background: transparent; border-color: transparent; color: #d7bfb5; }
+#mod-manager .mod-quiet:hover { color: white; background: #ffffff0b; }
+#mod-manager #mods-close { width: 44px; font-size: 24px; }
+#mod-scroll { padding: 4px 24px 16px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#mod-scroll p { font-size: 13px; color: #c8b5ac; line-height: 1.6; margin: 6px 0 14px; }
+.mod-heading { justify-content: space-between; color: #e6d8cf; font-size: 13px; }
+#mod-total { color: #efb39e; font-variant-numeric: tabular-nums; }
+.mod-row { gap: 0; margin: 8px 0; border: 1px solid #543c38; background: #241c1c; }
+.mod-row:has(input:checked) { border-color: #db5449; background: linear-gradient(100deg,#461f1d,#241a1a); }
+.mod-row label { cursor: pointer; min-width: 0; flex: 1; padding: 10px 12px; }
+.mod-row img { object-fit: contain; background: #120e0f; }
+.mod-row img { width: 54px; height: 54px; }
+.mod-row span { min-width: 0; flex: 1; }
+.mod-row b, .mod-row small { display: block; overflow-wrap: anywhere; }
+.mod-row b { font-size: 16px; }
+.mod-row small { margin-top: 4px; font-size: 12px; color: #c5aba1; }
+.mod-row input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: #d6382e; cursor: pointer; }
+#mod-manager #mods-upload { width: 100%; transform: none; border-style: dashed; min-height: 52px; margin-top: 6px; }
+#mod-manager footer { flex-wrap: wrap; padding: 14px 24px 18px; border-top: 1px solid #51322e; gap: 8px; }
+#mod-message { flex-basis: 100%; color: #f4c3aa; font-size: 13px; overflow-wrap: anywhere; }
+#mod-message:empty { display: none; }
+#mod-message[data-error="true"] { color: #ff968b; }
+#mods-reset { margin-right: auto; }
+#mod-manager #mods-apply { background: #ad241f; border-color: #e84a3f; }
+#mod-manager #mods-apply:hover { background: #cf3028; }
+@media (max-width: 640px) {
+    #mod-manager { margin: auto 0 0; width: 100%; max-height: 94dvh; }
+    #mod-manager header { padding: 8px 10px 8px 16px; }
+    #mod-scroll { padding: 0 16px 12px; }
+    #mod-manager footer { padding: 10px 16px max(14px,env(safe-area-inset-bottom)); }
+    #mod-manager button { padding-inline: 10px; }
+    #toolbar strong { flex-basis: 100%; }
+    #toolbar { gap: 8px; justify-content: center; }
+    #toolbar button { padding-inline: 8px; }
+    #mods-toggle svg { display: none; }
+}
+@media (max-height: 480px) {
+    #mod-manager header, #mod-manager footer { padding-block: 4px; }
+    #mod-manager { max-height: 98dvh; }
+    #mod-scroll p { margin: 2px 0 6px; }
+    .mod-row label { padding-block: 5px; }
+    .mod-row img { width: 42px; height: 42px; }
+    #mod-manager #mods-upload { min-height: 44px; margin-top: 0; }
+}
+@media (max-width: 360px) {
+    #toolbar { gap: 5px; }
+    #toolbar button { padding-inline: 6px; }
+    #mod-manager footer { gap: 5px; padding-inline: 10px; }
+}
         </style>
 		$GODOT_HEAD_INCLUDE
 	</head>
@@ -406,6 +475,10 @@ html:has(#player.touch-fullscreen), body:has(#player.touch-fullscreen) { overflo
                 <button id="online-exit" type="button" hidden></button>
                 <button id="online-collapse-tools" type="button" aria-label="收起游戏工具" title="收起">收起</button>
             </section>
+            <button type="button" id="mods-toggle" aria-haspopup="dialog" aria-controls="mod-manager" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg>
+                角色 Mod<span id="mods-count"></span>
+            </button>
             <div id="audio-control" data-muted="false">
                 <button id="audio-toggle" type="button" aria-label="音量设置" aria-expanded="false" aria-controls="volume-panel" title="音量设置">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"></path><path class="speaker-waves" d="M15 9a4 4 0 0 1 0 6m2-9a7 7 0 0 1 0 12"></path><path class="speaker-cross" d="m16 10 5 5m0-5-5 5"></path></svg>
@@ -471,6 +544,25 @@ html:has(#player.touch-fullscreen), body:has(#player.touch-fullscreen) { overflo
             <footer>可在两侧试按，设置自动保存<button id="touch-settings-reset">恢复默认</button></footer>
         </section>
         <p id="rotate-hint">请横屏游玩</p>
+        <dialog id="mod-manager" aria-labelledby="mods-title" aria-describedby="mods-hint">
+            <header>
+                <h2 id="mods-title">角色 Mod</h2>
+                <button type="button" id="mods-close" class="mod-quiet" aria-label="取消更改并关闭">×</button>
+            </header>
+            <div id="mod-scroll">
+                <p id="mods-hint">适用于所有本地模式。应用后，角色会出现在选人画面右上角。</p>
+                <div class="mod-heading"><b>可用角色</b><span id="mod-total"></span></div>
+                <div id="mod-list"></div>
+                <input id="mods-file" type="file" accept=".bvnchar" hidden>
+                <button type="button" id="mods-upload">＋ 从本机导入 .bvnchar</button>
+                <p>文件只在本机读取，不会上传。刷新网页后需重新导入。</p>
+            </div>
+            <footer>
+                <div id="mod-message" role="status" aria-live="polite"></div>
+                <button type="button" id="mods-reset" class="mod-quiet">全不选</button>
+                <button type="button" id="mods-apply">应用</button>
+            </footer>
+        </dialog>
         <p id="feedback" role="status" aria-live="polite"></p>
         </main>
         <script src="crash_archive.js"></script>
@@ -915,6 +1007,179 @@ html:has(#player.touch-fullscreen), body:has(#player.touch-fullscreen) { overflo
     document.addEventListener('keyup', event => {
         if (toolbar.contains(event.target)) event.stopPropagation();
     }, true);
+    (() => {
+        // Only the engine decodes character packages. The shell keeps display data and draft choices.
+        const byId = id => document.getElementById(id);
+        const toggle = byId('mods-toggle');
+        const modal = byId('mod-manager');
+        const list = byId('mod-list');
+        const file = byId('mods-file');
+        const upload = byId('mods-upload');
+        const message = byId('mod-message');
+        const apply = byId('mods-apply');
+        const reset = byId('mods-reset');
+        let send, maxBytes, limit, pending, busy = false;
+        let state = {}, active = [], draft = [];
+        window.bvnModsRegister = (callback, bytes, count) => {
+            send = callback;
+            maxBytes = bytes;
+            limit = count;
+            toggle.disabled = !send;
+        };
+        window.bvnModsReply = (error, json) => {
+            const request = pending;
+            pending = null;
+            if (!request) return;
+            if (error) request.reject(new Error(error));
+            else request.resolve(JSON.parse(json));
+        };
+        function request(action, args = {}, bytes) {
+            return new Promise((resolve, reject) => {
+                if (!send || pending) return reject(new Error('游戏正在准备，请稍后重试'));
+                pending = {resolve, reject};
+                try {
+                    const payload = JSON.stringify({action, ...args});
+                    if (bytes) send(payload, bytes);
+                    else send(payload);
+                } catch (error) {
+                    pending = null;
+                    reject(error);
+                }
+            });
+        }
+        function status(text = '', error = false) {
+            message.textContent = text;
+            message.dataset.error = String(error);
+        }
+        function sync() {
+            const count = draft.filter(item => item.checked).length;
+            byId('mod-total').textContent = '已选 ' + count + ' / ' + limit;
+            apply.disabled = busy || count > limit;
+            reset.disabled = busy || count === 0;
+            upload.disabled = busy;
+            byId('mods-close').disabled = busy;
+            for (const control of list.querySelectorAll('button,input')) control.disabled = busy;
+        }
+        async function edit(task) {
+            if (busy) return;
+            busy = true;
+            sync();
+            try { await task(); }
+            catch (error) {
+                const reason = error.message || '读取失败，请重试';
+                if (modal.open) status(reason, true);
+                else feedback.textContent = reason;
+            }
+            finally { busy = false; sync(); }
+        }
+        function avatar(item) {
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + item.portrait;
+            img.alt = '';
+            return img;
+        }
+        function renderList() {
+            list.replaceChildren();
+            for (const item of draft) {
+                const row = document.createElement('div');
+                row.className = 'mod-row';
+                const label = document.createElement('label');
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                input.checked = item.checked;
+                input.onchange = () => {
+                    item.checked = input.checked;
+                    status();
+                    sync();
+                    if (apply.disabled) status('最多选 ' + limit + ' 个角色，请取消一项', true);
+                };
+                const text = document.createElement('span');
+                const name = document.createElement('b');
+                const meta = document.createElement('small');
+                name.textContent = item.name;
+                meta.textContent = item.builtin ? '内置角色' : '本地 · ' + item.id;
+                text.append(name, meta);
+                label.append(input, avatar(item), text);
+                row.append(label);
+                if (!item.builtin) {
+                    const remove = document.createElement('button');
+                    remove.className = 'mod-quiet';
+                    remove.textContent = '移除';
+                    remove.setAttribute('aria-label', '移除 ' + item.name);
+                    remove.onclick = () => edit(async () => {
+                        await request('remove', {id:item.id});
+                        draft = draft.filter(entry => entry !== item);
+                        renderList();
+                        status('已从列表移除，原文件不受影响');
+                    });
+                    row.append(remove);
+                }
+                list.append(row);
+            }
+            sync();
+        }
+        toggle.onclick = () => edit(async () => {
+            status();
+            const items = await request('open');
+            draft = items.map(item => ({...item, checked:active.some(entry => entry.id === item.id)}));
+            renderList();
+            modal.showModal();
+            byId('mod-scroll').scrollTop = 0;
+        });
+        function cancel() {
+            if (busy) return;
+            edit(async () => {
+                await request('cancel');
+                modal.close();
+            });
+        }
+        modal.oncancel = event => { event.preventDefault(); cancel(); };
+        byId('mods-close').onclick = cancel;
+        modal.onclick = event => {
+            const rect = modal.getBoundingClientRect();
+            if (event.target === modal && (event.clientX < rect.left || event.clientX > rect.right
+                    || event.clientY < rect.top || event.clientY > rect.bottom)) cancel();
+        };
+        reset.onclick = () => {
+            draft.forEach(item => item.checked = false);
+            renderList();
+            status('应用后将使用原版角色列表');
+        };
+        upload.onclick = () => file.click();
+        file.onchange = () => {
+            const selected = file.files[0];
+            file.value = '';
+            if (!selected) return;
+            edit(async () => {
+                if (!/\.bvnchar$/i.test(selected.name)) throw new Error('请选择 .bvnchar 文件，压缩包请先解压');
+                if (selected.size > maxBytes) throw new Error('文件过大，请将图集压缩到 4 MiB 以内');
+                status('正在检查角色包…');
+                const bytes = new Uint8Array(await selected.arrayBuffer());
+                const item = await request('import', {}, bytes);
+                item.checked = draft.filter(entry => entry.checked).length < limit;
+                draft.push(item);
+                renderList();
+                list.lastElementChild.scrollIntoView({block:'nearest'});
+                status(item.checked ? '已选中「' + item.name + '」' : '已导入，取消一项后可勾选新角色');
+            });
+        };
+        apply.onclick = () => {
+            edit(async () => {
+                const chosen = draft.filter(item => item.checked);
+                await request('apply', {ids:chosen.map(item => item.id)});
+                active = chosen;
+                byId('mods-count').textContent = active.length || '';
+                modal.close();
+                canvas.focus({preventScroll:true});
+            });
+        };
+        window.bvnModsState = json => {
+            state = JSON.parse(json);
+            toggle.hidden = !['menu','fighter'].includes(state.phase);
+            toggle.disabled = !send || (state.phase === 'fighter' && !state.editable);
+        };
+        for (const type of ['keydown','keyup']) modal.addEventListener(type, event => event.stopPropagation());
+    })();
     const entries = [];
     const startedAt = new Date().toISOString();
     const sessionId = typeof crypto.randomUUID === 'function'

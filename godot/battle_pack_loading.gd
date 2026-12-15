@@ -10,6 +10,7 @@ var meter_frame := 0
 var loaded := false
 var elapsed := 0.0
 var labels: Array = []
+var mods: Array = []
 var textures := {}
 var foreground_texture: Texture2D
 var failed := false
@@ -120,7 +121,10 @@ func _banner(index: int, position_data: Array) -> void:
 	var image: Array = timeline.portraits.get(labels[index], timeline.portraits["一护"])
 	var origin := Vector2(position_data[0], position_data[1]) / 20.0
 	draw_set_transform(origin, 0, Vector2(-1 if position_data[2] else 1, 1))
-	draw_texture(_texture(image[0]), Vector2(image[1] - 10, image[2] - 6))
+	if index < mods.size() and mods[index] != null:
+		draw_texture_rect(mods[index].portrait(), Rect2(0, 0, 90, 90), false)
+	else:
+		draw_texture(_texture(image[0]), Vector2(image[1] - 10, image[2] - 6))
 	draw_set_transform(Vector2.ZERO)
 
 
