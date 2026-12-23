@@ -143,8 +143,46 @@ try {
             await phase('menu');
         }
         assert.equal(await el('#mod-dock').count(), 0);
-        await page.setViewportSize({width:375,height:740});
         await page.waitForTimeout(1800);
+        for (const width of [1280, 1001, 768, 641, 600, 375, 320]) {
+            await page.setViewportSize({width, height:800});
+            await page.waitForFunction(() => {
+                const width = id => document.getElementById(id).getBoundingClientRect().width;
+                return Math.abs(width('canvas') - width('viewport')) < 1;
+            });
+            const layout = await page.evaluate(() => {
+                const rect = selector => document.querySelector(selector).getBoundingClientRect();
+                const buttons = ['#mods-toggle', '#audio-toggle', '#fullscreen', '#more-toggle', '#download']
+                    .map(rect).filter(box => box.width);
+                return {
+                    aligned: buttons.every(box => Math.abs(box.top - buttons[0].top) < 1),
+                    overflow: document.documentElement.scrollWidth > innerWidth,
+                    helpBelow: rect('#help').top >= rect('#viewport').bottom,
+                };
+            });
+            assert.deepEqual(layout, {aligned:true, overflow:false, helpBelow:true}, 'Toolbar at ' + width);
+            assert.equal(await el('#more-toggle').isVisible(), width <= 1000);
+            assert.equal(await el('#download').isVisible(), width > 1000);
+            if ([1280, 768, 375].includes(width)) await shot('toolbar-' + width);
+            if (width > 1000) continue;
+            const before = await el('#viewport').boundingBox();
+            await tap('#more-toggle');
+            assert.equal(await el('#download').isVisible(), true);
+            assert.equal(await el('.repo-link').isVisible(), width > 640);
+            assert.deepEqual(await el('#viewport').boundingBox(), before);
+            if ([768, 375].includes(width)) await shot('toolbar-open-' + width);
+            await page.keyboard.press('Escape');
+            assert.equal(await el('#download').isVisible(), false);
+            assert(await el('#more-toggle').evaluate(button => button === document.activeElement));
+            await tap('#more-toggle');
+            await tap('#audio-toggle');
+            assert.equal(await el('#download').isVisible(), false);
+            const volume = await el('#volume-panel').boundingBox();
+            assert(volume.x >= 0 && volume.x + volume.width <= width);
+            await tap('#audio-toggle');
+        }
+        await page.setViewportSize({width:375,height:740});
+        await page.waitForTimeout(500);
         await shot('mod-selection');
         await page.setViewportSize({width:1120,height:900});
         await page.waitForTimeout(900);

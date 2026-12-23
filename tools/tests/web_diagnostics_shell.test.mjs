@@ -50,6 +50,7 @@ function createElement(id = '') {
             return await result;
         },
         setAttribute(name, value) { attributes.set(name, value); },
+        getAttribute(name) { return attributes.get(name) ?? null; },
         contains(target) { return target === this; },
         matches() { return false; },
         focus() { this.focused = true; },
@@ -64,7 +65,7 @@ function createPage(buildSidecar, fetchImpl = null, rtcConstructor = undefined, 
     let nextIntervalId = 1;
     const intervalCallbacks = new Map();
     const elements = new Map();
-    for (const id of ['player', 'canvas', 'fullscreen', 'help', 'feedback', 'edge-indicator', 'toolbar',
+    for (const id of ['player', 'canvas', 'fullscreen', 'help', 'feedback', 'edge-indicator', 'toolbar', 'more-toggle',
         'touch-settings-reset', 'touch-settings-done', 'online-controls', 'online-status', 'online-request', 'online-pause', 'online-accept-pause',
         'online-refuse-pause', 'online-skip-intro', 'online-exit', 'online-collapse-tools', 'edge-label',
         'audio-control', 'audio-toggle', 'mute-toggle', 'volume-panel', 'volume-slider',

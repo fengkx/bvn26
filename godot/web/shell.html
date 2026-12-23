@@ -452,6 +452,68 @@ body:has(#mod-manager[open]) { overflow: hidden; }
     #toolbar button { padding-inline: 6px; }
     #mod-manager footer { gap: 5px; padding-inline: 10px; }
 }
+
+#more-toggle, .repo-link, .log-tools svg { display: none; }
+#player:not(:fullscreen, .touch-fullscreen) {
+    #toolbar {
+        position: relative; z-index: 2; padding: 18px 0 12px; margin-bottom: 16px;
+        white-space: nowrap; justify-content: flex-end;
+    }
+    #brand { order: -2; }
+    #more-tools { order: -1; position: relative; }
+    #online-controls { order: 1; flex: 1 0 100%; white-space: normal; }
+    #toolbar > button, #audio-toggle, #more-toggle, .log-tools > * {
+        box-sizing: border-box; min-height: 44px; border-radius: 4px; transform: none;
+    }
+    #toolbar > button { padding-inline: 15px; }
+    #audio-toggle, #more-toggle { width: 44px; padding: 0; }
+    #more-toggle svg { width: 20px; height: 20px; }
+    .log-tools > :is(button, .history-link) {
+        display: inline-flex; align-items: center; gap: 7px; padding: 0 10px;
+        border: 0; background: transparent;
+    }
+    .log-tools svg {
+        display: block; width: 17px; height: 17px; fill: none; stroke: currentColor;
+        stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .log-tools > :hover, #more-toggle[aria-expanded="true"] { background: #49302c; }
+    #fullscreen::before {
+        content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px;
+        vertical-align: -2px; border: 2px solid; box-sizing: border-box;
+        mask: linear-gradient(90deg, #000 4px, transparent 4px 10px, #000 10px) intersect,
+              linear-gradient(#000 4px, transparent 4px 10px, #000 10px);
+    }
+    @media (max-width: 1000px) {
+        #repository, .log-tools { display: none; }
+        #more-tools { order: 0; }
+        #more-toggle { display: grid; place-items: center; }
+        #more-toggle[aria-expanded="true"] + .log-tools {
+            display: flex; flex-direction: column; align-items: stretch; gap: 0;
+            position: absolute; right: 0; top: calc(100% + 8px); width: 156px;
+            border: 1px solid #76534a; border-radius: 5px; padding: 5px;
+            background: #211819; box-shadow: 0 10px 28px #0009;
+        }
+        .repo-link {
+            display: flex; align-items: center; padding: 0 10px; color: inherit;
+            text-decoration: none; font-weight: 600; border-top: 1px solid #513633;
+        }
+    }
+    @media (max-width: 640px) {
+        #toolbar { padding: 10px 0; margin-bottom: 12px; }
+        #brand { flex: 1 0 100%; justify-content: space-between; }
+        #brand strong { flex: none; }
+        #brand small, .repo-link { display: none; }
+        #repository { display: inline-flex; }
+        #toolbar > button { flex: 1 0 auto; padding-inline: 6px; }
+        #audio-control { position: static; }
+        #volume-panel { right: 0; top: calc(100% + 2px); }
+        #mods-toggle { justify-content: center; }
+    }
+    @media (max-width: 360px) {
+        #fullscreen::before { display: none; }
+        #mods-toggle { gap: 4px; }
+    }
+}
         </style>
 		$GODOT_HEAD_INCLUDE
 	</head>
@@ -499,13 +561,22 @@ body:has(#mod-manager[open]) { overflow: hidden; }
                 </section>
             </div>
             <button id="fullscreen" type="button">进入全屏</button>
-            <div class="log-tools">
-                <button id="download" type="button">导出日志</button>
-                <a class="history-link" href="diagnostics.html" target="_blank" rel="noopener" aria-label="历史对局（在新标签页打开）">历史对局</a>
+            <div id="more-tools">
+                <button id="more-toggle" type="button" aria-label="更多工具" aria-expanded="false" aria-controls="extra-tools">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                </button>
+                <div id="extra-tools" class="log-tools">
+                    <button id="download" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出日志
+                    </button>
+                    <a class="history-link" href="diagnostics.html" target="_blank" rel="noopener" aria-label="历史对局（在新标签页打开）">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>历史对局
+                    </a>
+                    <a class="repo-link" href="https://github.com/fengkx/bvn26" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                </div>
             </div>
         </nav>
         <button id="edge-indicator" type="button" aria-label="显示游戏工具"><span aria-hidden="true"></span><span class="edge-label" hidden></span></button>
-        <p id="help">点击画面，开始对战 · 全屏沉浸游玩 · 遇到问题可导出日志反馈</p>
         <div id="viewport">
         <canvas id="canvas" tabindex="0">
 			Your browser does not support the canvas tag.
@@ -522,6 +593,7 @@ body:has(#mod-manager[open]) { overflow: hidden; }
 		</div>
 
         </div>
+        <p id="help">点击画面，开始对战 · 全屏沉浸游玩 · 遇到问题可导出日志反馈</p>
         <div id="touch-pad" hidden>
             <div id="touch-stick" role="group" aria-label="四向摇杆">
                 <span data-slot="w" style="--y:-2.55em">↑</span><span data-slot="s" style="--y:2.55em">↓</span>
@@ -574,6 +646,9 @@ body:has(#mod-manager[open]) { overflow: hidden; }
     const feedback = document.getElementById('feedback');
     const edgeIndicator = document.getElementById('edge-indicator');
     const toolbar = document.getElementById('toolbar');
+    const moreTools = document.getElementById('more-tools');
+    const moreToggle = document.getElementById('more-toggle');
+    const extraTools = document.getElementById('extra-tools');
     const onlineControls = document.getElementById('online-controls');
     const onlineStatus = document.getElementById('online-status');
     const onlineRequest = document.getElementById('online-request');
@@ -609,6 +684,7 @@ body:has(#mod-manager[open]) { overflow: hidden; }
     const buttonEvents = {
         fullscreen: () => isFullscreen() ? 'Exit Fullscreen' : 'Enter Fullscreen',
         download: () => 'Export Diagnostics',
+        'more-toggle': () => moreToggle.getAttribute('aria-expanded') === 'true' ? 'Close More Tools' : 'Open More Tools',
         'touch-settings-reset': () => 'Reset Touch Settings',
         'touch-settings-done': () => 'Close Touch Settings',
         'audio-toggle': () => volumePanel.hidden ? 'Open Volume Panel' : 'Close Volume Panel',
@@ -913,6 +989,24 @@ body:has(#mod-manager[open]) { overflow: hidden; }
             scheduleHideTools();
         }
     }, 0));
+    function closeMoreTools() {
+        moreToggle.setAttribute('aria-expanded', 'false');
+    }
+    moreToggle.addEventListener('click', () => {
+        const opening = moreToggle.getAttribute('aria-expanded') !== 'true';
+        if (opening) setPanelOpen(false);
+        moreToggle.setAttribute('aria-expanded', String(opening));
+    });
+    extraTools.addEventListener('click', closeMoreTools);
+    document.addEventListener('pointerdown', event => {
+        if (!moreTools.contains(event.target)) closeMoreTools();
+    }, true);
+    document.addEventListener('focusin', event => {
+        if (!moreTools.contains(event.target)) closeMoreTools();
+    });
+    window.addEventListener('resize', closeMoreTools);
+    document.addEventListener('fullscreenchange', closeMoreTools);
+
     function setPanelOpen(open) {
         volumePanel.hidden = !open;
         audioToggle.setAttribute('aria-expanded', String(open));
@@ -958,6 +1052,13 @@ body:has(#mod-manager[open]) { overflow: hidden; }
         if (!audioControl.contains(event.target)) setPanelOpen(false);
     });
     document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && moreToggle.getAttribute('aria-expanded') === 'true') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            closeMoreTools();
+            moreToggle.focus();
+            return;
+        }
         if (event.key === 'Escape' && !volumePanel.hidden) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -2226,7 +2327,7 @@ body:has(#mod-manager[open]) { overflow: hidden; }
     const touchDevice = navigator.maxTouchPoints > 0 && mobilePlatform;
     window.bvnMobileGamepadEnabled = touchDevice;
     if (touchDevice) {
-        document.getElementById('help').textContent = '手机游玩请点击「进入全屏」并横屏，屏幕上就会显示方向键和动作键。';
+        document.getElementById('help').textContent = '点击「进入全屏」并横屏，即可使用触控按键';
     }
     fullscreen.disabled = !available && !touchDevice;
     if (fullscreen.disabled) fullscreen.textContent = '浏览器不支持全屏';
