@@ -41,9 +41,13 @@ func _ready() -> void:
 
 
 func tick_mod() -> void:
-	# Keep the original energy cost and banner. Skip the two template warps
-	# after the freeze ends, and recover on foot instead of launching ourselves.
 	if naiwa_style:
+		if timeline_playing and _game_running() and Techniques.QUICK_TRANSITIONS.has(action):
+			var transitions: Dictionary = Techniques.QUICK_TRANSITIONS[action]
+			var age := move_age()
+			if transitions.has(age):
+				source_goto_frame(_action_start + int(transitions[age]), true)
+		# Keep the energy cost and banner, then bypass the template warps.
 		if action == "超必杀" and move_age() == Techniques.DROP_START:
 			goto_ai_label("超必杀2", true)
 		elif action == "超必杀2" and move_age() == 36:
@@ -95,8 +99,10 @@ func source_projectile_target_bounds(source_name: String) -> Rect2:
 	if naiwa_style:
 		if source_name == "grip" and hand != null:
 			return global_transform * GiantHand.palm_area(hand.age)
-		if source_name == "zh2atm" and (action != "招2" or move_age() < 11 or move_age() >= 15):
-			return Rect2()
+		if source_name == "zh2atm":
+			var age := move_age()
+			if action != "招2" or age < Techniques.GLANCE_START or age >= Techniques.GLANCE_END:
+				return Rect2()
 		if source_name in ["cbs1atm", "cbs2atm", "cbs3atm"]:
 			return Rect2()
 	var bounds := super.source_projectile_target_bounds(source_name)

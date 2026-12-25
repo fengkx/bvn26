@@ -266,6 +266,24 @@ func _run() -> void:
 	assert(pulled and not custom.hand.active and original.health == before - 38 - 112)
 	for frame in 45:
 		game._physics_process(1.0 / 30)
+	for distance in [235, 150]:
+		custom.source_x = 320
+		original.source_x = 320 + distance
+		grab.merge({"down": true, "ranged": true}, true)
+		var hp := original.health
+		var active_frames: Array[int] = []
+		var recovered := -1
+		for frame in 85:
+			if frame == 5:
+				grab.merge(controls, true)
+			game._physics_process(1.0 / 30)
+			if custom.source_projectile_target_bounds("zh2atm").has_area():
+				active_frames.append(frame)
+			if not active_frames.is_empty() and recovered < 0 and custom.action == "站立":
+				recovered = frame
+		assert(active_frames.size() == 4 and active_frames[0] <= 9)
+		assert(recovered > active_frames.back() and recovered <= 25)
+		assert(original.health == hp - (105 if distance == 150 else 0))
 	for distance in [210, 76]:
 		custom.energy = 300
 		custom.source_x = 320
@@ -317,7 +335,7 @@ func _run() -> void:
 		var zone := right.source_projectile_target_bounds("zh2atm")
 		assert(zone.has_area() == (age in [11, 14]))
 		if zone.has_area():
-			assert(zone == right.global_transform * Custom.Techniques.GLANCE)
+			assert(zone == right.global_transform * Rect2(14, -52, 166, 25))
 	right.start_action("上必杀")
 	right.play_source_frame(696)
 	assert(right.source_projectile_target_bounds("sbsatm") == right.global_transform * Custom.Techniques.STARE)

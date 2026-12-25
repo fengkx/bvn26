@@ -4,7 +4,23 @@ const Palm := preload("res://mods/naiwa/palm.gd")
 const GOLD := Color("ffc233")
 const CREAM := Color("fff7ce")
 const LOOK := preload("res://mods/naiwa/glance.png")
-const GLANCE := Rect2(14, -47, 94, 15)
+# Action-local source frames. Skip idle poses only, keeping hit windows,
+# movement controllers, energy changes and combo inputs on their source frames.
+const QUICK_TRANSITIONS := {
+	"砍1": {1: 2},
+	"砍2": {1: 2},
+	"砍3": {1: 3},
+	"砍4": {1: 2},
+	"砍技1": {3: 10},
+	"砍技2": {1: 4},
+	"跳招": {2: 5},
+	"招1": {2: 4, 26: 30},
+	"招2": {3: 8, 17: 28, 35: 44},
+	"招3": {2: 4},
+}
+const GLANCE := Rect2(14, -52, 166, 25)
+const GLANCE_START := 11
+const GLANCE_END := 15
 const STARE := Rect2(14, -49, 294, 20)
 const TUMBLE := preload("res://mods/naiwa/tumble.png")
 const LANDING := Rect2(21, -60, 112, 60)
