@@ -2,24 +2,22 @@ extends RefCounted
 
 const MAX_HEADER := 65536
 const MAX_IMAGE := 4 * 1024 * 1024
-const MAX_BYTES := 4 + MAX_HEADER + MAX_IMAGE
+const MAX_BYTES := 16 * 1024 * 1024
+const MAX_PIXELS := 14 * 1024 * 1024
+const MoveValidator := preload("res://mods/move_validator.gd")
 const TEMPLATE := "res://generated/fighters/minren/"
 const FORMAT := "bvn26.character.v1"
 
 const FORMAT_V2 := "bvn26.character.v2"
+const FORMAT_V3 := "bvn26.character.v3"
 const SUPERS := ["必杀", "上必杀", "超必杀"]
 
 var data: Dictionary
 var atlas: Texture2D
 var error := ""
-
-
-func load_example() -> bool:
-	var path := "res://mods/naiwa/"
-	if not _parse_header(FileAccess.get_file_as_string(path + "fighter.json")):
-		return false
-	atlas = load(path + "atlas.png")
-	return atlas != null
+var textures: Dictionary = {}
+var sounds: Dictionary = {}
+var _pixels := 0
 
 
 func decode(bytes: PackedByteArray) -> bool:
@@ -27,30 +25,72 @@ func decode(bytes: PackedByteArray) -> bool:
 	if bytes.size() < 4 or bytes.size() > MAX_BYTES:
 		return false
 	var length := bytes.decode_u32(0)
-	if length > MAX_HEADER or bytes.size() < 4 + length + 33:
+	var cursor := 4 + length
+	if length > MAX_HEADER or bytes.size() < cursor + 33:
 		return false
-	if not _parse_header(bytes.slice(4, 4 + length).get_string_from_utf8()):
+	if not _parse_header(bytes.slice(4, cursor).get_string_from_utf8()):
 		return false
-	var png := bytes.slice(4 + length)
-	error = "Expected a PNG up to 2048 x 2048"
-	if png.size() > MAX_IMAGE or png.slice(0, 16).hex_encode() != "89504e470d0a1a0a0000000d49484452":
-		return false
-	# Check big-endian IHDR dimensions before allowing the decoder to allocate.
-	for offset in [16, 20]:
-		var dimension := png.slice(offset, offset + 4).hex_encode().hex_to_int()
-		if dimension < 4 or dimension > 2048:
+	textures.clear()
+	sounds.clear()
+	_pixels = 0
+	if data.format != FORMAT_V3:
+		atlas = _image(bytes.slice(cursor), true)
+		if atlas == null:
 			return false
-	if data.format == FORMAT_V2:
-		var width := png.slice(16, 20).hex_encode().hex_to_int()
-		if width % 8 != 0 or png.slice(16, 20) != png.slice(20, 24):
-			error = "Expected a square 8 x 8 atlas"
+	else:
+		# Each entry is length-delimited. Names are lookup keys, never paths.
+		for key in ["atlas.png"] + data.assets:
+			error = "Invalid asset: " + key
+			if cursor + 4 > bytes.size():
+				return false
+			var size := bytes.decode_u32(cursor)
+			cursor += 4
+			if size < 1 or size > MAX_IMAGE or cursor + size > bytes.size():
+				return false
+			var payload := bytes.slice(cursor, cursor + size)
+			cursor += size
+			if key.ends_with(".png"):
+				var texture := _image(payload, key == "atlas.png")
+				if texture == null:
+					return false
+				textures[key] = texture
+			else:
+				if size % 2 != 0 or size > 44100 * 10:
+					return false
+				var clip := AudioStreamWAV.new()
+				clip.format = AudioStreamWAV.FORMAT_16_BITS
+				clip.mix_rate = 22050
+				clip.data = payload
+				sounds[key] = clip
+		if cursor != bytes.size():
 			return false
-	var image := Image.new()
-	if image.load_png_from_buffer(png) != OK:
-		return false
-	atlas = ImageTexture.create_from_image(image)
+		atlas = textures["atlas.png"]
+		for art in data.get("cutins", {}).values():
+			var sheet: Texture2D = textures[art[0]]
+			if minf(sheet.get_width() / art[1], sheet.get_height() / art[2]) <= 2 * art[4]:
+				return false
 	error = ""
 	return true
+
+
+func _image(png: PackedByteArray, main: bool) -> Texture2D:
+	error = "Invalid PNG or image budget exceeded"
+	if png.size() < 45 or png.size() > MAX_IMAGE or png.slice(0, 16).hex_encode() != "89504e470d0a1a0a0000000d49484452":
+		return null
+	var width := png.slice(16, 20).hex_encode().hex_to_int()
+	var height := png.slice(20, 24).hex_encode().hex_to_int()
+	var limit := 2048 if main else 4096
+	if width < 4 or height < 4 or width > limit or height > limit:
+		return null
+	_pixels += width * height
+	if _pixels > MAX_PIXELS:
+		return null
+	if main and _grid() == 8 and (width % 8 != 0 or width != height):
+		return null
+	var image := Image.new()
+	if image.load_png_from_buffer(png) != OK:
+		return null
+	return ImageTexture.create_from_image(image)
 
 
 func _parse_header(source: String) -> bool:
@@ -59,7 +99,7 @@ func _parse_header(source: String) -> bool:
 	if json.parse(source) != OK or not json.data is Dictionary:
 		return false
 	var spec: Dictionary = json.data
-	if spec.get("format") not in [FORMAT, FORMAT_V2] or spec.get("template") != "minren":
+	if spec.get("format") not in [FORMAT, FORMAT_V2, FORMAT_V3] or spec.get("template") != "minren":
 		return false
 	if not spec.get("id") is String or not spec.get("name") is String:
 		return false
@@ -74,40 +114,39 @@ func _parse_header(source: String) -> bool:
 	var labels: Dictionary = {}
 	for group: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(TEMPLATE + "fighter.json")).actions.values():
 		labels.merge(group)
-	var extended: bool = spec.format == FORMAT_V2
+	var extended: bool = spec.format != FORMAT
+	var keys := ["format", "template", "size", "id", "name", "poses", "attacks"]
+	if extended:
+		keys.append_array(["overlays", "portraits"])
+	if spec.format == FORMAT_V3:
+		keys.append_array(["assets", "moves", "hits", "grid", "cutins", "impact", "replace_effects", "mute_template"])
+	for key in spec:
+		if key not in keys:
+			error = "Unsupported character field: " + key.left(32)
+			return false
+	var allowed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEMPLATE + "combat.json")).attacks
+	if spec.format == FORMAT_V3:
+		var validator := MoveValidator.new()
+		if not validator.validate(spec, labels, allowed):
+			error = validator.error
+			return false
 	if extended:
 		if not _validate_visuals(spec):
 			return false
-	elif spec.has("overlays") or spec.has("portraits"):
-		error = "Overlays and portraits require v2"
-		return false
 	for label in spec.poses:
 		error = "Invalid pose: " + str(label).left(24)
 		var cells: Variant = spec.poses[label]
 		if not labels.has(label) or not cells is Array or cells.is_empty() or cells.size() > 64:
 			return false
 		for cell in cells:
-			if not _integer(cell, 0, 63 if extended else 15):
+			if not _integer(cell, 0, 63 if spec.get("grid", 8 if extended else 4) == 8 else 15):
 				return false
-	error = "Invalid character preset"
-	if spec.get("style", "") not in ["", "naiwa"]:
-		return false
-	if typeof(spec.get("giant_hand", false)) != TYPE_BOOL or spec.get("cutin", "") not in ["", "naiwa"]:
-		return false
-	error = "Invalid laugh_actions"
-	var laugh_actions: Variant = spec.get("laugh_actions", [])
-	if not laugh_actions is Array or laugh_actions.size() > labels.size():
-		return false
-	for label in laugh_actions:
-		if not label is String or not spec.poses.has(label):
-			return false
-	var allowed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEMPLATE + "combat.json")).attacks
 	for key in spec.attacks:
 		error = "Invalid attack: " + str(key).left(24)
 		var attack: Variant = spec.attacks[key]
 		if not allowed.has(key) or not attack is Dictionary:
 			return false
-		if not _integer(attack.get("damage"), 0, 500) or not _integer(attack.get("reach"), 0, 80):
+		if attack.size() != 3 or not _integer(attack.get("damage"), 0, 500) or not _integer(attack.get("reach"), 0, 80):
 			return false
 		if attack.get("effect") not in ["spark", "ring", "beam", "none"]:
 			return false
@@ -121,16 +160,13 @@ func _integer(value: Variant, low: int, high: int) -> bool:
 
 
 func _validate_visuals(spec: Dictionary) -> bool:
-	error = "Use v1 for built-in character presets"
-	for key in ["style", "cutin", "giant_hand", "laugh_actions"]:
-		if spec.has(key):
-			return false
+	var maximum := 63 if spec.get("grid", 8) == 8 else 15
 	error = "Invalid portraits"
 	var portraits: Variant = spec.get("portraits", {})
 	if not portraits is Dictionary:
 		return false
 	for label in portraits:
-		if label not in SUPERS or not _integer(portraits[label], 0, 63):
+		if label not in SUPERS or not _integer(portraits[label], 0, maximum):
 			return false
 	error = "Invalid overlays"
 	var overlays: Variant = spec.get("overlays", {})
@@ -142,7 +178,7 @@ func _validate_visuals(spec: Dictionary) -> bool:
 		if not spec.poses.has(label) or not tracks is Array or tracks.size() > 8:
 			return false
 		for track in tracks:
-			if not track is Dictionary or not _integer(track.get("start"), 0, 600):
+			if not track is Dictionary or track.size() != 6 or not _integer(track.get("start"), 0, 600):
 				return false
 			if not _integer(track.get("step"), 1, 30) or not _integer(track.get("size"), 1, 256):
 				return false
@@ -153,13 +189,17 @@ func _validate_visuals(spec: Dictionary) -> bool:
 			if not cells is Array or cells.is_empty() or cells.size() > 64:
 				return false
 			for cell in cells:
-				if not _integer(cell, 0, 63):
+				if not _integer(cell, 0, maximum):
 					return false
 	return true
 
 
+func _grid() -> int:
+	return int(data.get("grid", 8 if data.format == FORMAT_V2 else 4))
+
+
 func region(cell: int) -> Rect2:
-	var grid := 8 if data.format == FORMAT_V2 else 4
+	var grid := _grid()
 	var size := atlas.get_size() / float(grid)
 	return Rect2(Vector2(cell % grid, floori(cell / float(grid))) * size, size)
 
@@ -168,5 +208,11 @@ func portrait(label: String = "") -> AtlasTexture:
 	var texture := AtlasTexture.new()
 	texture.atlas = atlas
 	texture.region = region(int(data.get("portraits", {}).get(label, data.poses["站立"][0])))
+	if data.get("cutins", {}).has(label):
+		var art: Array = data.cutins[label]
+		texture.atlas = textures[art[0]]
+		var size := texture.atlas.get_size() / Vector2(art[1], art[2])
+		var cell := Vector2(int(art[3]) % int(art[1]), floori(art[3] / art[1]))
+		texture.region = Rect2(cell * size, size).grow(-art[4])
 	texture.filter_clip = true
 	return texture

@@ -1,0 +1,254 @@
+{
+  "format": "bvn26.character.v3",
+  "id": "example.naiwa",
+  "name": "奶蛙",
+  "template": "minren",
+  "size": 58,
+  "poses": {
+    "站立": [0],
+    "走": [1, 0, 1, 2],
+    "瞬步": [2],
+    "跳": [3],
+    "跳2": [3],
+    "落": [10],
+    "落2": [10],
+    "落地": [7],
+    "防御": [4],
+    "防御2": [4],
+    "防住": [4],
+    "被打": [5],
+    "击飞": [5],
+    "击落地": [6],
+    "起身": [7, 0],
+    "失败": [6],
+    "开场": [0, 14, 13, 14, 0],
+    "胜利": [14, 13, 14, 13],
+    "砍1": [7, 8, 8, 8, 0],
+    "砍2": [4, 15, 15, 0],
+    "砍3": [8, 8, 0],
+    "砍4": [10, 3],
+    "跳砍": [15],
+    "跳招": [3, 12, 8],
+    "跳招2": [8],
+    "跳招3": [9, 7],
+    "砍技1": [7, 9, 9],
+    "砍技12": [9, 9, 7],
+    "砍技2": [7, 10, 10, 3],
+    "招1": [0],
+    "招2": [0, 11, 11, 0, 0, 0],
+    "招3": [14, 13, 13, 14, 13, 13, 10, 3],
+    "必杀": [7, 14, 8, 13],
+    "必杀1": [13, 14, 13, 14, 13, 8],
+    "必杀0": [14, 0],
+    "上必杀": [11],
+    "超必杀": [14, 13, 14, 13, 14, 13],
+    "超必杀2": [13, 14, 13, 13],
+    "招换": [15, 0]
+  },
+  "attacks": {
+    "k1": {
+      "damage": 38,
+      "reach": 8,
+      "effect": "spark"
+    },
+    "k2": {
+      "damage": 54,
+      "reach": 6,
+      "effect": "spark"
+    },
+    "kj1": {
+      "damage": 72,
+      "reach": 18,
+      "effect": "spark"
+    },
+    "kj21": {
+      "damage": 42,
+      "reach": 8,
+      "effect": "spark"
+    },
+    "kj2": {
+      "damage": 82,
+      "reach": 10,
+      "effect": "spark"
+    },
+    "zh2": {
+      "damage": 105,
+      "reach": 0,
+      "effect": "none"
+    },
+    "cbs": {
+      "damage": 460,
+      "reach": 0,
+      "effect": "none"
+    },
+    "zh3": {
+      "damage": 30,
+      "reach": 18,
+      "effect": "ring"
+    },
+    "zh32": {
+      "damage": 60,
+      "reach": 18,
+      "effect": "ring"
+    },
+    "bs1": {
+      "damage": 60,
+      "reach": 36,
+      "effect": "ring"
+    },
+    "bs3": {
+      "damage": 28,
+      "reach": 22,
+      "effect": "ring"
+    },
+    "bs": {
+      "damage": 170,
+      "reach": 30,
+      "effect": "ring"
+    }
+  },
+  "grid": 4,
+  "assets": ["brace.png", "fan.wav", "glance.png", "hand.png", "laugh.wav", "laugh_super.wav", "power.wav", "roll.wav", "sky.png", "stare.png", "supers.png", "tumble.png"],
+  "mute_template": true,
+  "replace_effects": true,
+  "cutins": {
+    "必杀": ["supers.png", 2, 2, 0, 6],
+    "上必杀": ["stare.png", 1, 1, 0, 0],
+    "超必杀": ["sky.png", 1, 1, 0, 0]
+  },
+  "impact": "burst",
+  "hits": {
+    "zh1": {
+      "disabled": true
+    },
+    "zh2": {
+      "box": [14, -52, 166, 25],
+      "window": ["招2", 11, 15],
+      "impact": "flash"
+    },
+    "sbs": {
+      "box": [14, -49, 294, 20],
+      "impact": "flash",
+      "color": "ccff77"
+    },
+    "sbs2": {
+      "box": [14, -49, 294, 20],
+      "impulse": [14, 2],
+      "impact": "flash",
+      "color": "ccff77"
+    },
+    "bs": {
+      "box": [0, -72, 124, 72]
+    },
+    "bs3": {
+      "box": [0, -72, 124, 72]
+    },
+    "cbs": {
+      "box": [21, -60, 112, 60],
+      "impact": "shock"
+    },
+    "cbs1": {
+      "disabled": true
+    },
+    "cbs2": {
+      "disabled": true
+    },
+    "cbs3": {
+      "disabled": true
+    },
+    "kj21": {
+      "impact": "up"
+    },
+    "kj2": {
+      "impact": "up"
+    },
+    "zh3": {
+      "impact": "up"
+    },
+    "tz": {
+      "impact": "down"
+    },
+    "tk": {
+      "impact": "down"
+    }
+  },
+  "moves": {
+    "砍1": {
+      "skip": [[1, 2]],
+      "swing": 1
+    },
+    "砍2": {
+      "skip": [[1, 2]],
+      "swing": -1
+    },
+    "砍3": {
+      "skip": [[1, 3]],
+      "swing": 1
+    },
+    "砍4": {
+      "skip": [[1, 2]],
+      "swing": -1
+    },
+    "砍技1": {
+      "skip": [[3, 10]]
+    },
+    "砍技2": {
+      "skip": [[1, 4]],
+      "audio": [[0, "power.wav"]]
+    },
+    "跳招": {
+      "skip": [[2, 5]]
+    },
+    "招1": {
+      "skip": [[2, 4], [26, 30]],
+      "audio": [[0, "roll.wav"]],
+      "grab": {"open": 6, "close": 14, "release": 23, "end": 32, "reach": [5, 12, 39, 78], "box": [-16, -46, 50, 39], "damage": [24, 88], "pull": 44, "stun": 700, "impulse": [11, 12], "impact": "up", "tether": {"tip": "hand.png", "base": "brace.png", "pivot": [[650, 670], [490, 590], [630, 530], [500, 540]], "anchors": [[2, -32], [0, -32], [8, -30], [8, -25]], "seam": 180, "edges": [[575, 824], [575, 824], [405, 695], [407, 695]], "rect": [-29, -66, 57, 76], "width": 70, "y": -26}}
+    },
+    "招2": {
+      "skip": [[3, 8], [17, 28], [35, 44]],
+      "audio": [[0, "fan.wav"]],
+      "sprite": {"image": "glance.png", "columns": 4, "rect": [-25, -58, 50, 66], "keys": [[0, 0], [2, 1], [5, 2], [10, 3], [29, 2], [31, 1], [34, 0]]},
+      "trace": false,
+      "beam": {"hit": "zh2", "origin": [0, -44], "color": "22ff74"}
+    },
+    "招3": {
+      "skip": [[2, 4]],
+      "audio": [[0, "laugh.wav"]],
+      "text": "哈"
+    },
+    "开场": {
+      "audio": [[0, "fan.wav"]]
+    },
+    "必杀": {
+      "audio": [[0, "power.wav"]],
+      "wave": [0, 6, -32, 25, 22, 109]
+    },
+    "必杀1": {
+      "audio": [[0, "laugh.wav"]],
+      "text": "哈",
+      "wave": [34, 6, -32, 25, 22, 109]
+    },
+    "上必杀": {
+      "audio": [[0, "roll.wav"], [80, "power.wav"]],
+      "sprite": {"image": "glance.png", "columns": 4, "rect": [-25, -58, 50, 66], "keys": [[0, 0], [12, 1], [15, 2], [70, 3], [119, 2], [121, 1], [124, 0]]},
+      "trace": false,
+      "marker": {"hits": ["sbs", "sbs2"], "until": 84, "color": "d9ea72"}
+    },
+    "超必杀": {
+      "audio": [[0, "laugh.wav"]],
+      "transition": [80, "超必杀2"],
+      "trace": false,
+      "shower": {"image": "tumble.png", "hit": "cbs", "offset": -80, "impact": 28, "end": 36, "rows": 4, "count": 6, "columns": 4, "lines": 2, "height": 213, "size": [19, 47]}
+    },
+    "超必杀2": {
+      "audio": [[0, "laugh_super.wav"]],
+      "transition": [36, "站立"],
+      "trace": false,
+      "shower": {"image": "tumble.png", "hit": "cbs", "offset": 0, "impact": 28, "end": 36, "rows": 4, "count": 6, "columns": 4, "lines": 2, "height": 213, "size": [19, 47]}
+    },
+    "胜利": {
+      "audio": [[0, "laugh_super.wav"]],
+      "text": "哈"
+    }
+  }
+}

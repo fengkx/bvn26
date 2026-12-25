@@ -1,6 +1,6 @@
 # Portable character contract
 
-Use the BVN 2.6 Godot build with the v2 mod loader. All local modes are supported. The in-session roster accepts eight packs including the built-in example. The CLI consumes exactly fighter.json and atlas.png. A package is a little-endian uint32 header length, UTF-8 JSON (up to 65536 bytes) then PNG (up to 4194304 bytes). No executable code, external resources or audio. Never rename a zip to .bvnchar.
+Use the BVN 2.6 Godot build with the current mod loader. All local modes are supported. The in-session roster accepts eight packs including the built-in example. For v1 and v2 the CLI consumes exactly fighter.json and atlas.png. A package is a little-endian uint32 header length, UTF-8 JSON (up to 65536 bytes) then PNG (up to 4194304 bytes). All versions are data only. Never rename a zip to .bvnchar.
 
 ## V2
 
@@ -30,6 +30,17 @@ catalog.json lists nominal label lengths and hits as [attack key, first age, las
 | down I | 超必杀 螺旋手里剑1 超必杀2 | cbs1 cbs2 cbs3 cbs |
 | O | 招换 | selected helper |
 
+## V3
+
+Set format to bvn26.character.v3, grid to 4 or 8 and assets to a list of up to 24 simple PNG and WAV filenames beside fighter.json. Omit atlas.png from assets. The CLI writes the same length-prefixed JSON, then atlas.png and each asset in list order, each preceded by a little-endian uint32 byte length. WAV input must be mono PCM16 at 22050 Hz, at most 10 seconds. The pack stores raw PCM. Total limit 16 MiB, PNG limit 4 MiB per file, extra PNG sides up to 4096 and total pixels at most 14680064.
+
+Consult the fields section of catalog.json for all supported properties. A trailing question mark denotes an optional key. Arrays are tuples, list means 1–64 entries, numeric ranges are inclusive. All ages refer to the original local action timeline.
+
+- moves maps pose labels to move objects. skip contains ordered [from, to] forward jumps. transition is [age, target] for a later configured action or 站立. Check costs, freeze release, movement, cancels and hit events before jumping.
+- hits maps attack keys to hit objects. box is [left, top, width, height] relative to feet, forward and down positive. window is [label, first, exclusive end] within the template's live attack. impulse is [horizontal, vertical]. disabled suppresses the source attack.
+- grab has [open, close) active frames, a release frame and end frame, reach [start, end, initial x, final x], box relative to the moving origin, pull distance, stun in milliseconds, damage [catch, throw] and impulse. The optional tether uses a 2×2 tip sheet, 4×1 base, pivots and edge coordinates in thousandths of a tile, and pixel anchors.
+- audio uses [age, wav filename] pairs. mute_template suppresses template audio. cutins maps super labels to [png filename, columns, rows, cell, inset]. sprite uses [age, cell] keys on a one-row sheet. beam and marker reference hit boxes. wave uses [time offset, x, y, switch age, initial radius, final radius]. shower uses a particle sheet and references a hit box. replace_effects hides template effects. impact selects a contact effect globally or per hit.
+
 ## V1 compatibility
 
-Use bvn26.character.v1 and a 4×4 atlas (0–15). No portraits or overlays. Optional style and cutin accept the built-in naiwa preset, giant_hand is a boolean, laugh_actions lists defined poses. These reuse game-specific art, sounds or logic. Omit all four for independent art. Migration requires moving each old cell to its matching index in the new grid, removing preset fields and changing format. Legacy games cannot load v2.
+Plain v1 uses a 4×4 atlas and no portraits or overlays. Old preset-dependent packages need migration. Replace style, cutin, giant_hand and laugh_actions with explicit v3 data and assets.

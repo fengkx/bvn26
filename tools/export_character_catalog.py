@@ -21,8 +21,9 @@ def catalog():
                 key = hit["instance_name"].removesuffix("atm")
                 if key in attacks:
                     windows.append([key, hit["start_frame"] - start, hit["end_frame"] - start])
-            labels[label] = dict(frames=frames["end_frame"] - start + 1, hits=windows)
-    return {"damage": attacks, "actions": labels}
+            labels[label] = dict(start=start, frames=frames["end_frame"] - start + 1, hits=windows)
+    rules = json.loads((ROOT / "godot/mods/fields.json").read_text(encoding="utf8"))
+    return {"damage": attacks, "actions": labels, "fields": rules}
 
 
 if __name__ == "__main__":

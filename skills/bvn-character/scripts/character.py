@@ -7,9 +7,11 @@ from pathlib import Path
 import re
 import shutil
 import struct
+import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "references/catalog.json").read_text(encoding="utf8"))
+V3 = "bvn26.character.v3"
 V1, V2 = "bvn26.character.v1", "bvn26.character.v2"
 
 
@@ -28,10 +30,101 @@ def integer(value, path, low, high):
     require(type(value) is int and low <= value <= high, f"{path}: expected integer {low}..{high}")
 
 
+def validate_moves(data):
+    types = CATALOG["fields"]
+    actions = CATALOG["actions"]
+    assets = data.get("assets")
+    require(isinstance(assets, list) and len(assets) <= 24, "Expected up to 24 assets")
+    for name in assets:
+        require(isinstance(name, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,48}\.(png|wav)", name)
+                and name != "atlas.png", "Invalid asset name")
+    require(len(set(assets)) == len(assets), "Duplicate assets")
+    require(type(data.get("grid")) is int and data["grid"] in (4, 8), "Expected grid 4 or 8")
+    for section in ("hits", "moves", "cutins"):
+        require(isinstance(data.get(section, {}), dict), "Invalid " + section)
+
+    def check(v, rule, path):
+        if isinstance(rule, list):
+            require(isinstance(v, list) and len(v) == len(rule), path + ": wrong tuple length")
+            for i, item in enumerate(rule):
+                check(v[i], item, f"{path}[{i}]")
+        elif isinstance(rule, dict):
+            if "list" in rule:
+                require(isinstance(v, list) and 1 <= len(v) <= 64, path + ": expected 1..64 entries")
+                for i, item in enumerate(v):
+                    check(item, rule["list"], f"{path}[{i}]")
+            else:
+                fields(v, path, " ".join(key.rstrip("?") for key in rule))
+                for key, kind in rule.items():
+                    name = key.rstrip("?")
+                    if name in v or not key.endswith("?"):
+                        check(v.get(name), kind, path + "." + name)
+        elif rule in types:
+            check(v, types[rule], path)
+        elif ":" in rule:
+            integer(v, path, *map(int, rule.split(":")))
+        elif rule == "bool":
+            require(type(v) is bool, path + ": expected boolean")
+        else:
+            require(isinstance(v, str), path + ": expected string")
+            if rule in ("png", "wav"):
+                require(v in assets and v.endswith("." + rule), path + ": unknown asset")
+            elif rule == "area":
+                require("box" in data.get("hits", {}).get(v, {}), path + ": unknown hit box")
+            elif rule == "action":
+                require(v in actions, path + ": unknown action")
+            elif rule == "color":
+                require(re.fullmatch("[0-9a-fA-F]{6}", v), path + ": expected RGB hex")
+            elif rule == "text":
+                require(1 <= len(v) <= 8, path + ": expected 1..8 characters")
+            else:
+                require(v in rule.split("|"), path + ": invalid option")
+
+    for name in ("mute_template", "replace_effects"):
+        check(data.get(name, False), "bool", name)
+    check(data.get("impact", "none"), "impact", "impact")
+    for label, art in data.get("cutins", {}).items():
+        check(art, "cutin", label)
+        require(label in ("必杀", "上必杀", "超必杀") and art[3] < art[1] * art[2], "Invalid cutin")
+    for key, hit in data.get("hits", {}).items():
+        require(key in CATALOG["damage"], "Unknown hit " + key)
+        check(hit, "hit", key)
+        if "window" in hit:
+            label, start, end = hit["window"]
+            require(start < end <= actions[label]["frames"], "Invalid hit window")
+    for label, move in data.get("moves", {}).items():
+        require(label in data["poses"], "Missing pose " + label)
+        check(move, "move", label)
+        frames = actions[label]["frames"]
+        last = -1
+        for start, end in move.get("skip", []):
+            require(last < start < end < frames, label + ": invalid frame skip")
+            last = end
+        if "transition" in move:
+            at, target = move["transition"]
+            require(at < frames and (target == "站立" or (target in data["poses"] and actions[target]["start"] > actions[label]["start"])), label + ": invalid transition")
+        for at, _ in move.get("audio", []):
+            require(at < frames, label + ": audio outside action")
+        if "sprite" in move:
+            last = -1
+            for at, cell in move["sprite"]["keys"]:
+                require(last < at < frames and cell < move["sprite"]["columns"], label + ": invalid sprite key")
+                last = at
+        if "shower" in move:
+            fx = move["shower"]
+            require(fx["count"] >= fx["rows"] and fx["end"] > fx["impact"] + 3, label + ": invalid shower")
+        if "grab" in move:
+            g = move["grab"]
+            require(g["open"] < g["close"] < g["release"] < g["end"] <= frames
+                    and g["reach"][0] < g["reach"][1], label + ": invalid grab timing")
+
+
 def validate(data):
-    require(isinstance(data, dict) and data.get("format") in (V1, V2), "format: expected bvn26.character.v1 or v2")
-    extended = data["format"] == V2
-    extra = "portraits overlays" if extended else "style cutin giant_hand laugh_actions"
+    require(isinstance(data, dict) and data.get("format") in (V1, V2, V3), "Unsupported character format")
+    extra = "" if data["format"] == V1 else "portraits overlays"
+    if data["format"] == V3:
+        extra += " grid assets cutins hits moves impact mute_template replace_effects"
+    extended = data["format"] == V2 or data.get("grid") == 8
     fields(data, "fighter", "format id name template size poses attacks " + extra)
     require(data.get("template") == "minren", "template: expected minren")
     uid, name = data.get("id"), data.get("name")
@@ -60,12 +153,8 @@ def validate(data):
         integer(hit.get("damage"), path + ".damage", 0, 500)
         integer(hit.get("reach"), path + ".reach", 0, 80)
         require(hit.get("effect") in ("spark", "ring", "beam", "none"), path + ".effect: spark/ring/beam/none")
-    for key in ("cutin", "style"):
-        require(data.get(key, "") in ("", "naiwa"), key + ": unknown preset")
-    require(type(data.get("giant_hand", False)) is bool, "giant_hand: expected boolean")
-    laughs = data.get("laugh_actions", [])
-    require(isinstance(laughs, list) and len(laughs) <= len(CATALOG["actions"])
-            and all(isinstance(k, str) and k in poses for k in laughs), "laugh_actions: use defined poses")
+    if data["format"] == V3:
+        validate_moves(data)
     portraits = data.get("portraits", {})
     fields(portraits, "portraits", "必杀 上必杀 超必杀")
     for label, cell in portraits.items():
@@ -104,7 +193,7 @@ def pack(source, *, inspect_pixels=True):
     require(len(image) >= 45 and image[:16] == bytes.fromhex("89504e470d0a1a0a0000000d49484452"),
             "atlas.png: missing PNG header")
     width, height = struct.unpack_from(">II", image, 16)
-    grid = 8 if data["format"] == V2 else 4
+    grid = data.get("grid", 8 if data["format"] == V2 else 4)
     require(4 <= width <= 2048 and 4 <= height <= 2048, "atlas.png: dimensions outside 4..2048")
     if grid == 8:
         require(height == width and width % grid == 0,
@@ -119,7 +208,39 @@ def pack(source, *, inspect_pixels=True):
             for cell in sorted(used):
                 x, y = cell % grid * w, cell // grid * h
                 require(alpha.crop((x, y, x + w, y + h)).getbbox(), f"atlas.png: empty cell {cell}")
-    return struct.pack("<I", len(header)) + header + image
+    prefix = struct.pack("<I", len(header)) + header
+    if data["format"] != V3:
+        return prefix + image
+    payload = bytearray(prefix)
+    pixels = 0
+    for name in ["atlas.png"] + data["assets"]:
+        path = source / name
+        require(not path.is_symlink() and path.stat().st_size <= 4194304, "Invalid asset " + name)
+        if name.endswith(".wav"):
+            try:
+                with wave.open(str(path), "rb") as audio:
+                    require(audio.getparams()[:3] == (1, 2, 22050) and 0 < audio.getnframes() <= 220500,
+                            name + ": use mono PCM16 22050 Hz, at most 10 seconds")
+                    chunk = audio.readframes(audio.getnframes())
+                    require(len(chunk) == audio.getnframes() * 2, "Truncated " + name)
+            except (wave.Error, EOFError) as exc:
+                raise ValueError("Invalid WAV " + name) from exc
+        else:
+            chunk = image if name == "atlas.png" else path.read_bytes()
+            require(len(chunk) >= 45 and chunk[:16] == image[:16], "Invalid PNG " + name)
+            w, h = struct.unpack_from(">II", chunk, 16)
+            pixels += w * h
+            require(4 <= w <= 4096 and 4 <= h <= 4096 and pixels <= 14 * 1024 * 1024, "Image budget exceeded")
+            for filename, cols, rows, _, inset in data.get("cutins", {}).values():
+                if filename == name:
+                    require(min(w / cols, h / rows) > 2 * inset, "Invalid cutin inset")
+            if inspect_pixels and name != "atlas.png":
+                with Image.open(BytesIO(chunk)) as png:
+                    png.verify()
+        payload.extend(struct.pack("<I", len(chunk)))
+        payload.extend(chunk)
+        require(len(payload) <= 16 * 1024 * 1024, "Pack exceeds 16 MiB")
+    return bytes(payload)
 
 
 def main():

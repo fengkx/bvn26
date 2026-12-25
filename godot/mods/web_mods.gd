@@ -1,7 +1,8 @@
 extends Node
 
 const Pack := preload("res://mods/character_pack.gd")
-const BUILTIN := "example.naiwa"
+const BUILTIN_DIR := "res://mods/builtin/"
+var bundled: Dictionary = {}
 
 var picker
 var window
@@ -61,7 +62,7 @@ func _process(_delta: float) -> void:
 func _describe(pack: Pack) -> Dictionary:
 	var image := pack.atlas.get_image().get_region(Rect2i(pack.portrait().region))
 	image.resize(96, 96, Image.INTERPOLATE_BILINEAR)
-	return {"id": pack.data.id, "name": pack.data.name, "builtin": pack.data.id == BUILTIN,
+	return {"id": pack.data.id, "name": pack.data.name, "builtin": bundled.get(pack.data.id) == pack,
 		"portrait": Marshalls.raw_to_base64(image.save_png_to_buffer())}
 
 
@@ -86,10 +87,13 @@ func _command(args: Array) -> void:
 		return
 	if request.get("action") == "open":
 		draft = library.duplicate()
-		if not draft.has(BUILTIN):
-			var example := Pack.new()
-			if example.load_example():
-				draft[BUILTIN] = example
+		if bundled.is_empty() and DirAccess.dir_exists_absolute(BUILTIN_DIR):
+			for file in DirAccess.get_files_at(BUILTIN_DIR):
+				if file.ends_with(".bvnchar") and bundled.size() < picker.MAX_PACKS:
+					var pack := Pack.new()
+					if pack.decode(FileAccess.get_file_as_bytes(BUILTIN_DIR + file)):
+						bundled[pack.data.id] = pack
+		draft.merge(bundled)
 		editing = true
 		_reply("", draft.values().map(_describe))
 		return
@@ -104,17 +108,21 @@ func _command(args: Array) -> void:
 			var pack := Pack.new()
 			if not pack.decode(JavaScriptBridge.js_buffer_to_packed_byte_array(args[1])):
 				_reply("角色包无效，请检查版本、配置和 PNG 图集")
-			elif pack.data.id == BUILTIN or draft.has(pack.data.id):
+			elif draft.has(pack.data.id) and draft[pack.data.id] != bundled.get(pack.data.id):
 				_reply("已有相同 ID 的角色，请先移除旧版")
-			elif draft.size() > picker.MAX_PACKS:
+			elif not bundled.has(pack.data.id) and draft.size() - bundled.size() >= picker.MAX_PACKS:
 				_reply("本地列表已满，请先移除一个角色")
 			else:
 				draft[pack.data.id] = pack
 				_reply("", _describe(pack))
 		"remove":
-			if request.get("id") != BUILTIN:
-				draft.erase(request.get("id"))
-			_reply()
+			var id = request.get("id")
+			if bundled.has(id):
+				draft[id] = bundled[id]
+				_reply("", _describe(draft[id]))
+			else:
+				draft.erase(id)
+				_reply()
 		"apply":
 			_apply(request)
 		_:

@@ -1208,10 +1208,11 @@ body:has(#mod-manager[open]) { overflow: hidden; }
                     remove.textContent = '移除';
                     remove.setAttribute('aria-label', '移除 ' + item.name);
                     remove.onclick = () => edit(async () => {
-                        await request('remove', {id:item.id});
-                        draft = draft.filter(entry => entry !== item);
+                        const fallback = await request('remove', {id:item.id});
+                        if (fallback) draft[draft.indexOf(item)] = {...fallback, checked:item.checked};
+                        else draft = draft.filter(entry => entry !== item);
                         renderList();
-                        status('已从列表移除，原文件不受影响');
+                        status(fallback ? '已恢复内置版本' : '已从列表移除，原文件不受影响');
                     });
                     row.append(remove);
                 }
@@ -1253,14 +1254,17 @@ body:has(#mod-manager[open]) { overflow: hidden; }
             if (!selected) return;
             edit(async () => {
                 if (!/\.bvnchar$/i.test(selected.name)) throw new Error('请选择 .bvnchar 文件，压缩包请先解压');
-                if (selected.size > maxBytes) throw new Error('文件过大，请将图集压缩到 4 MiB 以内');
+                if (selected.size > maxBytes) throw new Error(`角色包不能超过 ${maxBytes / 1048576} MiB`);
                 status('正在检查角色包…');
                 const bytes = new Uint8Array(await selected.arrayBuffer());
                 const item = await request('import', {}, bytes);
-                item.checked = draft.filter(entry => entry.checked).length < limit;
-                draft.push(item);
+                const index = draft.findIndex(entry => entry.id === item.id);
+                item.checked = draft[index]?.checked || draft.filter(entry => entry.checked).length < limit;
+                if (index >= 0) draft[index] = item;
+                else draft.push(item);
                 renderList();
-                list.lastElementChild.scrollIntoView({block:'nearest'});
+                list.children[draft.indexOf(item)].scrollIntoView({block:'nearest'});
+                if (index >= 0) return status('已替换内置版本，移除本地包即可恢复');
                 status(item.checked ? '已选中「' + item.name + '」' : '已导入，取消一项后可勾选新角色');
             });
         };

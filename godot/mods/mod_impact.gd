@@ -2,6 +2,8 @@ extends HitEffectRuntime
 
 # Reuse the game's hit-stop clock and audio lifetime, never its magic-orb artwork.
 var strike: String
+var style: String
+var color_hex: String
 var direction: int
 var heavy := false
 
@@ -24,16 +26,16 @@ func _draw() -> void:
 	var t := (effect_frame - 1) / (13.0 if heavy else 6.0)
 	if t >= 1:
 		return
-	if strike == "cbsatm":
+	if style == "shock":
 		for i in 3:
 			var radius := (35 + i * 18) * (1 + t)
 			draw_arc(Vector2.ZERO, radius, PI, TAU, 36, Color(1, 0.55, 0.13, 1 - t), 4, true)
-	var up := strike in ["kj21atm", "kj2atm", "zh3atm", "throw"]
-	var down := strike in ["tzatm", "tkatm", "cbsatm"]
-	if strike in ["zh2atm", "sbsatm", "sbs2atm"]:
-		_gaze_hit(t)
+	var up := style == "up"
+	var down := style in ["down", "shock"]
+	if style == "flash":
+		_flash(t)
 		return
-	var tint := Color("ffaf26")
+	var tint := Color(color_hex)
 	var power := 1.65 if heavy else 1.0
 	for i in 7:
 		var a := (i - 3) * 0.34
@@ -50,8 +52,8 @@ func _draw() -> void:
 			draw_line(Vector2.ZERO, Vector2(side * (24 + 40 * t), 0), Color(tint, 1 - t), 3, true)
 
 
-func _gaze_hit(t: float) -> void:
-	var tint := Color("64ff97") if strike == "zh2atm" else Color("ccff77")
+func _flash(t: float) -> void:
+	var tint := Color(color_hex)
 	var weight := 1.35 if heavy else 1.0
 	var fade := 1 - t
 	# A contact spark and an expanding shock on the defender, never on a miss.

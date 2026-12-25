@@ -2,7 +2,7 @@ extends SceneTree
 
 const Pack := preload("res://mods/character_pack.gd")
 const Custom := preload("res://mods/mod_fighter.gd")
-const Impact := preload("res://mods/naiwa/impact.gd")
+const Impact := preload("res://mods/mod_impact.gd")
 
 
 func _initialize() -> void:
@@ -127,16 +127,46 @@ func _check_local_modes(game, pack: Pack) -> void:
 		print("LOCAL_MOD_MODE_OK ", mode)
 
 
+func _check_portable_moves() -> void:
+	# Reuse an unrelated v2 atlas with no sound, tether or external artwork.
+	var raw := FileAccess.get_file_as_bytes("res://../examples/starbot.bvnchar")
+	var start := 4 + raw.decode_u32(0)
+	var png := raw.slice(start)
+	var spec: Dictionary = JSON.parse_string(raw.slice(4, start).get_string_from_utf8())
+	spec.merge({"grid": 8, "assets": [], "hits": {"k1": {"box": [0, -30, 80, 20]}},
+		"moves": {"砍1": {"skip": [[1, 3]], "beam": {"hit": "k1", "origin": [4, -20], "color": "44ddff"}}}})
+	spec.format = Pack.FORMAT_V3
+	var header := JSON.stringify(spec).to_utf8_buffer()
+	var bytes := PackedByteArray()
+	bytes.resize(4)
+	bytes.encode_u32(0, header.size())
+	bytes.append_array(header)
+	bytes.resize(bytes.size() + 4)
+	bytes.encode_u32(bytes.size() - 4, png.size())
+	bytes.append_array(png)
+	var pack := Pack.new()
+	assert(pack.decode(bytes), pack.error)
+	assert(pack.sounds.is_empty() and pack.textures.size() == 1)
+	assert(pack.data.moves["砍1"].beam.hit == "k1")
+	for bad in [{"assets": ["../other.wav"]}, {"assets": ["script.gd"]},
+			{"hits": {"k1": {"box": [0, -1, 0, 12]}}}, {"moves": {"砍1": {"skip": [[4, 2]]}}},
+			{"moves": {"砍1": {"audio": [[0, "missing.wav"]]}}}, {"moves": {"砍1": {"script": "run"}}}]:
+		var invalid := spec.duplicate(true)
+		invalid.merge(bad, true)
+		assert(not Pack.new()._parse_header(JSON.stringify(invalid)))
+
+
 func _run() -> void:
-	var raw := FileAccess.get_file_as_bytes("res://../examples/naiwa.bvnchar")
+	_check_portable_moves()
+	var raw := FileAccess.get_file_as_bytes("res://mods/builtin/naiwa.bvnchar")
 	var decoded := Pack.new()
 	assert(decoded.decode(raw), decoded.error)
-	var example := Pack.new()
-	assert(example.load_example())
-	assert(decoded.data == example.data)
+	assert(decoded.data.format == Pack.FORMAT_V3)
+	assert(decoded.sounds.size() == 5 and decoded.textures.size() == 8)
+	assert(not Pack.new().decode(raw.slice(0, raw.size() - 1)))
 	assert(not Pack.new().decode(raw.slice(0, 20)))
 	var invalid := raw.duplicate()
-	invalid.encode_u32(4 + raw.decode_u32(0) + 16, 255)
+	invalid.encode_u32(4 + raw.decode_u32(0), 0xffffffff)
 	assert(not Pack.new().decode(invalid))
 	for bad in [{"style": "res://other.gd"}, {"cutin": "other"}, {"giant_hand": 1}, {"laugh_actions": ["missing"]}, {"poses": {"站立": [16]}}, {"id": "../bad"}, {"template": "user://evil"}, {"attacks": {"k1": {}}}]:
 		var header := decoded.data.duplicate(true)
@@ -167,8 +197,18 @@ func _run() -> void:
 	assert(grid.fighters == ["一护", "鸣人"])
 	picker.activate(loaded)
 	var header_size := raw.decode_u32(0)
-	var header_bytes := raw.slice(4, 4 + header_size).get_string_from_utf8().replace("example.naiwa", "example.other")
-	var other := raw.slice(0, 4) + header_bytes.to_utf8_buffer() + raw.slice(4 + header_size)
+	var alternate := decoded.data.duplicate(true)
+	alternate.id = "example.other"
+	alternate.hits.zh2.box = [7, -60, 210, 32]
+	alternate.hits.zh2.window = ["招2", 12, 16]
+	alternate.moves["招2"].skip = [[2, 7]]
+	alternate.moves["招2"].audio = [[0, "power.wav"]]
+	alternate.moves["招1"].grab.damage = [12, 41]
+	var header_bytes := JSON.stringify(alternate).to_utf8_buffer()
+	var other := raw.slice(0, 4)
+	other.encode_u32(0, header_bytes.size())
+	other.append_array(header_bytes)
+	other.append_array(raw.slice(4 + header_size))
 	assert(picker.import_bytes(other))
 	await _check_roster(picker, game.character_selection)
 	game._goto_character_selection(3)
@@ -249,8 +289,11 @@ func _run() -> void:
 		controls[button] = false
 	var grab := controls.duplicate()
 	grab.ranged = true
-	assert(Custom.GiantHand.palm_area(6).end.x < 80)
-	assert(Custom.GiantHand.palm_area(12).end.x == 112)
+	var shape := Custom.Grab.new()
+	shape.config = custom.moves["招1"].grab
+	assert(shape.area(6).end.x < 80)
+	assert(shape.area(12).end.x == 112)
+	shape.free()
 	game.diagnostic_input_provider = func(slot, _tick):
 		return grab if slot == "p1" else controls
 	var pulled := false
@@ -259,11 +302,11 @@ func _run() -> void:
 			grab.merge(controls, true)
 		game._physics_process(1.0 / 30)
 		await process_frame
-		if custom.hand.holding:
+		if custom.grab.holding:
 			assert(custom.action == "招1")
-			assert(custom.laugh_player.stream == Custom.Voice.CHEER)
+			assert(custom.voice.stream == custom.pack.sounds["roll.wav"])
 			pulled = pulled or original.source_x - custom.source_x < 60
-	assert(pulled and not custom.hand.active and original.health == before - 38 - 112)
+	assert(pulled and not custom.grab.active and original.health == before - 38 - 112)
 	for frame in 45:
 		game._physics_process(1.0 / 30)
 	for distance in [235, 150]:
@@ -297,11 +340,11 @@ func _run() -> void:
 			game._physics_process(1.0 / 30)
 			if custom.action == "超必杀2":
 				var landing := custom.source_projectile_target_bounds("cbsatm")
-				if custom.move_age() < Custom.Techniques.IMPACT:
+				if custom.move_age() < 28:
 					assert(not landing.has_area() and original.health == hp)
-				if custom.move_age() == Custom.Techniques.IMPACT:
+				if custom.move_age() == 28:
 					landed = true
-					assert(landing == custom.global_transform * Custom.Techniques.LANDING)
+					assert(landing == custom.global_transform * Rect2(21, -60, 112, 60))
 				assert(absf(custom.source_x - 320) < 1)
 			assert(custom.action != "击飞")
 		assert(landed and custom.action == "站立")
@@ -316,6 +359,18 @@ func _run() -> void:
 	assert(not game.naruto.hit_effect_requested.is_connected(game._spawn_hit_effect))
 	assert(game.naruto._combat.attacks.sbs2.vertical_impulse == 1)
 	assert(game.ichigo._combat.attacks.sbs2.vertical_impulse == 2)
+	var variant: Custom = game.ichigo
+	variant.start_action("招2")
+	assert(variant.voice.stream == variant.pack.sounds["power.wav"])
+	var origin := int(variant.action_range("招2").start_frame)
+	variant.play_source_frame(origin + 2)
+	variant.tick_mod()
+	assert(variant.move_age() == 7)
+	variant.play_source_frame(origin + 11)
+	assert(not variant.source_projectile_target_bounds("zh2atm").has_area())
+	variant.play_source_frame(origin + 12)
+	assert(variant.source_projectile_target_bounds("zh2atm") == variant.global_transform * Rect2(7, -60, 210, 32))
+	assert(variant.moves["招1"].grab.damage == [12.0, 41.0])
 	game._goto_character_selection(3)
 	_select_mods(menu, true, true)
 	menu.repeats[1] = 100
@@ -323,10 +378,10 @@ func _run() -> void:
 	game._on_characters_confirmed(["鸣人", "一护"], ["魂", "鼬"])
 	assert(game.naruto is Custom and game.ichigo is Custom)
 	var right: Custom = game.ichigo
-	assert(right.naiwa_style)
+	assert(right.pack.data.id == "example.naiwa")
 	for move in ["开场", "招1", "招2", "招3", "上必杀", "超必杀"]:
 		right.start_action(move)
-		assert(right.laugh_player.stream == Custom.Voice.cue(move, 0))
+		assert(right.voice.stream == right.pack.sounds[right.moves[move].audio[0][1]])
 		assert(right.last_sound_ids.is_empty() and right.last_nested_sound_ids.is_empty())
 	assert(not right._start_sound_player({}, "blocked.mp3", true, "nested"))
 	right.start_action("招2")
@@ -338,7 +393,7 @@ func _run() -> void:
 			assert(zone == right.global_transform * Rect2(14, -52, 166, 25))
 	right.start_action("上必杀")
 	right.play_source_frame(696)
-	assert(right.source_projectile_target_bounds("sbsatm") == right.global_transform * Custom.Techniques.STARE)
+	assert(right.source_projectile_target_bounds("sbsatm") == right.global_transform * Rect2(14, -49, 294, 20))
 	right.play_source_frame(721)
 	assert(not right.source_projectile_target_bounds("sbsatm").has_area())
 
@@ -346,7 +401,7 @@ func _run() -> void:
 			["招1", 390, 0], ["招2", 429, 11], ["招3", 478, 13], ["必杀", 533, 8], ["必杀", 536, 13]]:
 		right.start_action(sample[0])
 		if sample[0] == "招3":
-			assert(right.laugh_player.playing)
+			assert(right.voice.playing)
 		right.play_source_frame(sample[1])
 		assert(right.pose_cell() == sample[2], str(sample))
 		assert(game.naruto.action == "站立")
@@ -366,7 +421,7 @@ func _run() -> void:
 	game._on_characters_confirmed(["鸣人", "一护"], ["魂", "鼬"])
 	assert(game.naruto is Custom and game.ichigo is Custom)
 	assert(game.naruto._combat.attacks.k1.damage == 25)
-	assert(not game.naruto.naiwa_style and game.naruto.hand == null)
+	assert(game.naruto.moves.is_empty() and game.naruto.grab == null)
 	game.naruto.start_action("必杀")
 	assert(game.naruto.super_portrait.region.position == Vector2(0, 256))
 	game.naruto.start_action("砍1")

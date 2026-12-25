@@ -58,7 +58,15 @@ try {
         await el('#mods-toggle').click();
         await el('#mod-manager').waitFor();
         assert.equal(await el('#mod-list input:checked').count(), 0);
-        await el('#mod-list label').click();
+        const bundled = fileURLToPath(new URL('../godot/mods/builtin/naiwa.bvnchar', import.meta.url));
+        await el('#mods-file').setInputFiles(bundled);
+        await el('#mod-list .mod-row button').waitFor();
+        assert.equal(await el('#mod-list .mod-row').count(), 1);
+        assert.match(await el('#mod-list small').textContent(), /本地/);
+        await el('#mod-list .mod-row button').click();
+        await el('#mod-list .mod-row button').waitFor({state:'detached'});
+        assert.match(await el('#mod-list small').textContent(), /内置/);
+        await el('#mod-list input').check();
         await shot('mod-desktop');
         await page.keyboard.press('Escape');
         await el('#mod-manager').waitFor({state:'hidden'});
