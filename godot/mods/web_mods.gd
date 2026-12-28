@@ -1,5 +1,6 @@
 extends Node
 
+const LocalRoster := preload("res://mods/local_roster.gd")
 const Pack := preload("res://mods/character_pack.gd")
 const BUILTIN_DIR := "res://mods/builtin/"
 var bundled: Dictionary = {}
@@ -29,12 +30,11 @@ func _exit_tree() -> void:
 
 func _phase() -> String:
 	var game = picker.game
-	if not is_instance_valid(game) or not game.is_physics_processing() or game.match_input.playback \
-			or not game.input_recording_path.is_empty() or game.get_meta("online_modal_open", false):
+	if not is_instance_valid(game) or not game.is_physics_processing() or not LocalRoster.available(game):
 		return ""
 	if game.session.root_label == "MENU" and game.title_menu.pending_item.is_empty():
 		return "menu"
-	if not game.local_mods_allowed():
+	if not LocalRoster.local_mode(game):
 		return ""
 	if game.session.root_label == "选人画面":
 		return "fighter" if game.character_selection.phase == 0 else "helper"

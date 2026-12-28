@@ -55,7 +55,15 @@ func _valid(value: Variant, rule: Variant) -> bool:
 
 
 func _length(label: String) -> int:
-	return int(actions[label].end_frame - actions[label].start_frame + 1)
+	return int(actions[label].frames)
+
+
+func _overlaps_hit(id: String, window: Array) -> bool:
+	# Catalog endpoints are inclusive. Pack windows exclude their end.
+	for hit in actions[window[0]].hits:
+		if id == hit[0] and window[1] <= hit[2] and window[2] > hit[1]:
+			return true
+	return false
 
 
 func _valid_move(label: String, move: Dictionary) -> bool:
@@ -67,7 +75,7 @@ func _valid_move(label: String, move: Dictionary) -> bool:
 		last = step[1]
 	if move.has("transition"):
 		var link: Array = move.transition
-		if link[0] >= frames or (link[1] != "站立" and (not spec.poses.has(link[1]) or actions[link[1]].start_frame <= actions[label].start_frame)):
+		if link[0] >= frames or (link[1] != "站立" and (not spec.poses.has(link[1]) or actions[link[1]].start <= actions[label].start)):
 			return false
 	for cue in move.get("audio", []):
 		if cue[0] >= frames:
@@ -119,7 +127,8 @@ func validate(data: Dictionary, labels: Dictionary, attacks: Dictionary) -> bool
 			return false
 		if hit.has("window"):
 			var window: Array = hit.window
-			if window[1] >= window[2] or window[2] > _length(window[0]):
+			if window[1] >= window[2] or window[2] > _length(window[0]) or not _overlaps_hit(id, window):
+				error = "Invalid hit window: %s / %s" % [id, window[0]]
 				return false
 	for label in spec.get("moves", {}):
 		error = "Invalid move: " + label

@@ -9,13 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/bvn-character"
 FILES = (
     "SKILL.md", "agents/openai.yaml", "scripts/character.py",
-    "assets/starter/fighter.json", "assets/starter/atlas.png",
-    "references/catalog.json", "references/authoring.md",
+    "assets/starter/fighter.json", "assets/starter/atlas.png", "assets/starter/v3.json",
+    "references/catalog.json", "references/authoring.md", "references/recipes.md",
 )
 
 
-def build():
-    out = ROOT / "dist"
+def build(out=ROOT / "dist"):
     out.mkdir(exist_ok=True)
     example = pack(SKILL / "assets/starter")
     if example != (ROOT / "examples/starbot.bvnchar").read_bytes():

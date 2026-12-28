@@ -1,22 +1,37 @@
 ---
 name: bvn-character
-description: Create, tune, validate and package original fighters for the BVN 2.6 Godot local character mod loader. Use for .bvnchar files, playable character mods, sprite atlases, move timing, custom super portraits and attack animations, including requests like 制作类似奶蛙的角色 Mod. Requires no game checkout to build.
+description: Create, tune, validate, and package playable original characters for the BVN 2.6 Godot local Mod loader. Use for .bvnchar, 角色 Mod 制作, fighter.json, attack timing, hitboxes, atlas art, or custom super portraits.
 ---
 
-# Build a playable fighter
+# Build a playable local fighter
 
-Work from this folder or resolve scripts relative to it. Use a fresh output directory outside the skill. Python 3.9+ and Pillow are sufficient. Use an available environment or install Pillow in a project virtual environment. On Windows substitute py for python3.
+Resolve paths relative to this skill directory. Use Python 3.9+ with Pillow in an available environment. On Windows use py if needed. No game checkout is required to build. Keep editable work outside the skill.
 
-1. Identify the character's silhouette, signature gesture, attack theme and user-supplied assets. For an underspecified original, choose a coherent design. Use v2 for simple atlases or v3 for custom timing, hitboxes, throws, audio and additional artwork. For an existing v1 pack preserve format unless migrating deliberately. See [format and move map](references/authoring.md).
-2. Run the commands below using an original ID and name. Inspect [the template](assets/starter/fighter.json) and its sibling atlas. Keep the starter intact. Replace the artwork, including portraits and effects, for a new character. Changing the name alone is a smoke test.
-3. Design anticipation, contact and recovery. Plan a distinct normal, special and super. Read [catalog.json](references/catalog.json) for the actual labels, relative frames, shared keys and base damage. Keep effects aligned to contact windows. Distinguish visual effects from collision. Preserve template controls and costs. For v3, inspect the fields section of catalog.json and check that skips preserve required frame events. Only built-in declarative operations are supported.
-4. Inspect at gameplay scale against light and dark backgrounds. Check facing, foot alignment, crop, alpha and readability of idle, hurt, guard, jump, attack and super. Compare the poses at the first and last active frames. Remove references to unused art.
-5. Run check and pack after edits. Resolve all errors. Deliver the .bvnchar, editable fighter.json, atlas.png and referenced asset files, controls, import instructions, and what was verified. If a compatible build is available, test the actual package in local Versus, selecting both sides, landing a hit, missing, blocking, using a super and returning to the roster. Otherwise clearly mark gameplay untested.
+## Choose the starting point
+
+- For an existing source folder, back it up, preserve its ID and version unless migration is requested, and check it before editing. The CLI takes a folder containing fighter.json and atlas.png. If only a packaged file is available, ask for the editable files before modifying the original.
+- For a new fighter choose a unique stable ID, silhouette, signature gesture and distinct normal, special and super. Use supplied or original artwork. Use v2 for an atlas, damage, reach, overlays and portraits. Use v3 for changes to timing, boxes, throws, sound or extra sheets. Both use the minren controller, costs and button assignments. Do not add game code or character-specific presets.
+- Start with the commands below. Omit `--format v3` for v2. The starter art is for testing. Replace the poses, portraits and effects before delivering a distinct character.
 
 ~~~sh
-python3 scripts/character.py init ../mochi --id studio.mochi --name Mochi
-python3 scripts/character.py check ../mochi
-python3 scripts/character.py pack ../mochi ../mochi.bvnchar
+python3 scripts/character.py init ../comet --id studio.comet --name Comet --format v3
+python3 scripts/character.py moves 招2
+python3 scripts/character.py moves k1
 ~~~
 
-In the Web game open 角色 Mod in the main menu, choose 从本机导入 .bvnchar, then 应用. Choose any local mode from the menu. Use the original character grid. Enabled packs appear in a dedicated MOD row at the upper right, in list order from right to left. No built-in character is required. Tap a portrait to move the cursor, then tap the highlighted portrait to confirm, first P1 then P2 when available. The built-in example is opt-in. Remove an older local package before importing the same ID again. 全不选 followed by 应用 disables all mods. In the native desktop build import on any local character screen and click the portrait for the active side. In VS MODE you can also right-click for P2. Keyboard users navigate and confirm with the original controls. Packaging never requires editing the game or installing this skill on the player's machine.
+## Design and tune
+
+1. Read [authoring and controls](references/authoring.md) for the atlas map, format and input labels. Draw facing right, feet at bottom center, transparent padding. Inspect idle, guard, hurt, jump, attack and super at gameplay size on light and dark backgrounds. Check both facings, cropping, silhouettes and alpha.
+2. Query `moves` by exact action label or attack key before adjusting damage or timing. It lists template values and all labels sharing the key. Check anticipation, contact and recovery separately. Action ages start at zero. The displayed active range includes its last age, while the JSON window excludes its end.
+3. For v3 follow [move recipes](references/recipes.md) for a beam, grab, audio or cut-in. Use [catalog.json](references/catalog.json) for supported fields and bounds. Avoid skipping resource costs, controller events or release frames. Align effects with actual contact. Remove unused assets.
+
+## Validate and hand off
+
+~~~sh
+python3 scripts/character.py check ../comet
+python3 scripts/character.py pack ../comet ../comet.bvnchar
+~~~
+
+Fix errors and repeat after the final edit. In a compatible Web build open 角色 Mod → 从本机导入 .bvnchar → 应用. Choose Training or another local mode. The upper-right MOD row follows list order from right to left. Tap to highlight, then tap again to confirm. On desktop native builds import on the character screen. The built-in example is optional. Remove an existing external package before importing another with the same ID. A local copy can override a built-in ID until removed.
+
+Test a hit, whiff, guard, interruption, super, mirror match and return to selection when a compatible game is available. Deliver the .bvnchar, editable source folder with all referenced assets, controls, installation steps and verification results. State explicitly when gameplay was not tested. Local mods are unavailable in online matches, recording and playback.

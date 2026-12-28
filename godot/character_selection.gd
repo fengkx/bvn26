@@ -165,14 +165,14 @@ func _append_mods(packs: Array) -> void:
 	for index in packs.size():
 		var pack = packs[index]
 		var card := slots[index]
-		card.id = pack.data.id
+		card.id = pack.id
 		card.pack = pack
 		cards.append(card)
 		var clip := _make_clip("card")
 		clip.set_hidden_instances(["namemc"])
 		clip.play_source_frame(1)
 		var portrait := Sprite2D.new()
-		portrait.texture = pack.portrait()
+		portrait.texture = pack.icon
 		portrait.centered = false
 		portrait.scale = Vector2(46, 46) / portrait.texture.get_size()
 		portrait.show_behind_parent = true
@@ -355,7 +355,7 @@ func _draw() -> void:
 				# Mirror around the right edge, keeping the destination rectangle positive.
 				if player == 1:
 					draw_set_transform(Vector2(600, 0), 0, Vector2(-1, 1))
-				draw_texture_rect_region(pack.atlas, Rect2(1, 77, 76, 76), pack.region(int(pack.data.poses["站立"][0])))
+				draw_texture_rect(pack.icon, Rect2(1, 77, 76, 76), false)
 				draw_set_transform(Vector2.ZERO)
 				continue
 			if fighters[player] == "" or not portrait_spec.has(fighters[player]):
@@ -396,7 +396,7 @@ func _draw_footer() -> void:
 	_footer_layer.draw_texture_rect(_texture("res://generated/main/map_selection/footer.png"), Rect2(0, 381.5, 600, 20), false)
 	for player in 2:
 		if phase == 0 and mods[player] != null:
-			var label := str(mods[player].data.name).left(_text_counts[player])
+			var label := str(mods[player].display_name).left(_text_counts[player])
 			var align := HORIZONTAL_ALIGNMENT_LEFT if player == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 			_footer_layer.draw_string(_mod_font, Vector2(8 if player == 0 else 308, 396), label, align, 284, 12)
 			continue

@@ -1,19 +1,25 @@
 """Check the distributed kit against the actual loader fixtures and template."""
 
 import copy
+from importlib.util import find_spec
 import json
 from pathlib import Path
-import sys
+import posixpath
+import re
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills/bvn-character"
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(SKILL / "scripts"))
-from character import CATALOG, unique, validate
-from export_character_catalog import catalog
+from build_character_kit import build
+from character import CATALOG, describe_moves, starter, unique, validate
+from export_character_catalog import RUNTIME, catalog
 from pack_character import pack
 
 
@@ -23,7 +29,70 @@ class CharacterPackTests(unittest.TestCase):
 
     def test_catalog_matches_template(self):
         self.assertEqual(CATALOG, catalog())
+        runtime = json.loads(RUNTIME.read_text(encoding="utf8"))
+        self.assertEqual(runtime, {k: v for k, v in CATALOG.items() if k != "fields"})
         self.assertEqual(CATALOG["actions"]["砍1"]["hits"], [["k1", 4, 6]])
+
+    def test_shared_key_and_exclusive_end(self):
+        rows = describe_moves("k1")
+        self.assertIn('["砍1", 4, 7]', rows)
+        self.assertIn('["砍2", 4, 8]', rows)
+        self.assertNotIn("砍3", rows)
+        self.assertIn('["招2", 9, 46]', describe_moves("招2"))
+        with self.assertRaisesRegex(ValueError, "Unknown action"):
+            describe_moves("missing")
+
+    def test_hit_windows_must_intersect_a_template_hit(self):
+        data = starter("test.orbit", "Orbit", "v3")
+        for window in (["招1", 11, 15], ["招2", 0, 9], ["招2", 46, 48]):
+            with self.subTest(window=window), self.assertRaisesRegex(ValueError, "hits.zh2.window"):
+                data["hits"]["zh2"]["window"] = window
+                validate(data)
+        for window in (["招2", 9, 10], ["招2", 45, 46]):
+            data["hits"]["zh2"]["window"] = window
+            validate(data)
+
+    def test_starter_and_recipe(self):
+        self.assertEqual(starter(self.starter["id"], self.starter["name"], "v2"), self.starter)
+        data = starter("test.orbit", "Orbit", "v3")
+        self.assertEqual(data["moves"]["招2"]["beam"]["hit"], "zh2")
+        self.assertEqual(data["attacks"]["k1"], self.starter["attacks"]["k1"])
+        recipe = (SKILL / "references/recipes.md").read_text(encoding="utf8")
+        grab = json.loads(recipe.split("~~~json")[1].split("~~~")[0])
+        for section in ("moves", "hits"):
+            data[section].update(grab[section])
+        validate(data)
+
+    @unittest.skipUnless(find_spec("PIL"), "Standalone CLI requires Pillow")
+    def test_extracted_archives_build_without_a_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            build(out)
+            for name, prefix in (("bvn-character", ""), ("bvn-mod-kit", "skills")):
+                dest = out / name
+                with ZipFile(out / (name + ".zip")) as archive:
+                    archive.extractall(dest)
+                    for path in archive.namelist():
+                        if path.endswith(".md"):
+                            doc = archive.read(path).decode("utf8")
+                            for link in re.findall(r"\]\(([^)#]+)\)", doc):
+                                target = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
+                                self.assertIn(target, archive.namelist(), path)
+                skill = dest / prefix / "bvn-character"
+
+                def run(*args):
+                    return subprocess.check_output(
+                        [sys.executable, "-E", "-X", "utf8", "scripts/character.py", *args],
+                        cwd=skill, encoding="utf8")
+
+                run("init", "../comet", "--format", "v3", "--id", "studio.comet", "--name", "彗星")
+                self.assertIn('["招2", 9, 46]', run("moves", "zh2"))
+                run("check", "../comet")
+                run("pack", "../comet", "../comet.bvnchar")
+                payload = (skill.parent / "comet.bvnchar").read_bytes()
+                self.assertEqual(payload, pack(skill.parent / "comet"))
+                end = 4 + struct.unpack_from("<I", payload)[0]
+                self.assertEqual(json.loads(payload[4:end]), starter("studio.comet", "彗星", "v3"))
 
     def test_example_round_trips(self):
         self.assertEqual(pack(SKILL / "assets/starter"), (ROOT / "examples/starbot.bvnchar").read_bytes())

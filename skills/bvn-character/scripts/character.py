@@ -91,7 +91,11 @@ def validate_moves(data):
         check(hit, "hit", key)
         if "window" in hit:
             label, start, end = hit["window"]
-            require(start < end <= actions[label]["frames"], "Invalid hit window")
+            path = f"hits.{key}.window"
+            require(start < end <= actions[label]["frames"], f"{path}: invalid range for {label}")
+            require(any(key == attack and start <= last and end > first
+                        for attack, first, last in actions[label]["hits"]),
+                    f"{path}: no overlap with {label}, run 'moves {key}' for valid windows")
     for label, move in data.get("moves", {}).items():
         require(label in data["poses"], "Missing pose " + label)
         check(move, "move", label)
@@ -126,7 +130,7 @@ def validate(data):
         extra += " grid assets cutins hits moves impact mute_template replace_effects"
     extended = data["format"] == V2 or data.get("grid") == 8
     fields(data, "fighter", "format id name template size poses attacks " + extra)
-    require(data.get("template") == "minren", "template: expected minren")
+    require(data.get("template") == CATALOG["template"], f"template: expected {CATALOG['template']}")
     uid, name = data.get("id"), data.get("name")
     require(isinstance(uid, str) and re.fullmatch("[a-z][a-z0-9_.-]{0,47}", uid), "id: use e.g. studio.mochi")
     require(isinstance(name, str) and name.strip() and len(name) <= 16 and len(name.splitlines()) == 1
@@ -243,26 +247,58 @@ def pack(source, *, inspect_pixels=True):
     return bytes(payload)
 
 
+def starter(uid, name, version):
+    folder = ROOT / "assets/starter"
+    data = json.loads((folder / "fighter.json").read_text(encoding="utf8"))
+    if version == "v3":
+        patch = json.loads((folder / "v3.json").read_text(encoding="utf8"))
+        for section in ("attacks", "overlays"):
+            data[section].update(patch.pop(section))
+        data.update(patch)
+    data.update(id=uid, name=name)
+    validate(data)
+    return data
+
+
+def describe_moves(query):
+    rows = []
+    for label, action in CATALOG["actions"].items():
+        hits = action["hits"]
+        if query and query != label and not any(key == query for key, _, _ in hits):
+            continue
+        rows.append(f"{label} ({action['frames']} frames)")
+        for key, first, last in hits:
+            window = json.dumps([label, first, last + 1], ensure_ascii=False)
+            rows.append(f"  {key}  base damage {CATALOG['damage'][key]}  active {first}..{last}  window {window}")
+    require(rows, f"Unknown action or attack key: {query}. Run 'moves' to list all actions.")
+    return "\n".join(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("init", "check", "pack"):
-        sub = commands.add_parser(command)
+    moves = commands.add_parser("moves", help="List actions, template damage and hit windows")
+    moves.add_argument("query", nargs="?", help="Exact action label or attack key, e.g. 招2 or k1")
+    for command, help_text in (("init", "Create a new fighter folder"), ("check", "Validate a fighter folder"),
+                               ("pack", "Validate and write a .bvnchar file")):
+        sub = commands.add_parser(command, help=help_text)
         sub.add_argument("source", type=Path)
         if command == "init":
             sub.add_argument("--id", required=True)
             sub.add_argument("--name", required=True)
+            sub.add_argument("--format", choices=("v2", "v3"), default="v2",
+                             help="Use v3 for a working down+U timing and hitbox example")
         if command == "pack":
             sub.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "moves":
+            print(describe_moves(args.query))
+            return
         if args.command == "init":
-            template = ROOT / "assets/starter"
-            data = json.loads((template / "fighter.json").read_text(encoding="utf8"))
-            data.update(id=args.id, name=args.name)
-            validate(data)
+            data = starter(args.id, args.name, args.format)
             args.source.mkdir(parents=True, exist_ok=False)
-            shutil.copyfile(template / "atlas.png", args.source / "atlas.png")
+            shutil.copyfile(ROOT / "assets/starter/atlas.png", args.source / "atlas.png")
             (args.source / "fighter.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
             print("Created", args.source)
             return

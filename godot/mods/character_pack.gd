@@ -5,7 +5,7 @@ const MAX_IMAGE := 4 * 1024 * 1024
 const MAX_BYTES := 16 * 1024 * 1024
 const MAX_PIXELS := 14 * 1024 * 1024
 const MoveValidator := preload("res://mods/move_validator.gd")
-const TEMPLATE := "res://generated/fighters/minren/"
+static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://mods/template.json"))
 const FORMAT := "bvn26.character.v1"
 
 const FORMAT_V2 := "bvn26.character.v2"
@@ -13,6 +13,11 @@ const FORMAT_V3 := "bvn26.character.v3"
 const SUPERS := ["必杀", "上必杀", "超必杀"]
 
 var data: Dictionary
+var id: String:
+	get: return data.id
+var display_name: String:
+	get: return data.name
+var icon: AtlasTexture
 var atlas: Texture2D
 var error := ""
 var textures: Dictionary = {}
@@ -69,6 +74,7 @@ func decode(bytes: PackedByteArray) -> bool:
 			var sheet: Texture2D = textures[art[0]]
 			if minf(sheet.get_width() / art[1], sheet.get_height() / art[2]) <= 2 * art[4]:
 				return false
+	icon = portrait()
 	error = ""
 	return true
 
@@ -99,21 +105,19 @@ func _parse_header(source: String) -> bool:
 	if json.parse(source) != OK or not json.data is Dictionary:
 		return false
 	var spec: Dictionary = json.data
-	if spec.get("format") not in [FORMAT, FORMAT_V2, FORMAT_V3] or spec.get("template") != "minren":
+	if spec.get("format") not in [FORMAT, FORMAT_V2, FORMAT_V3] or spec.get("template") != catalog.template:
 		return false
 	if not spec.get("id") is String or not spec.get("name") is String:
 		return false
 	if RegEx.create_from_string("^[a-z][a-z0-9_.-]{0,47}\\z").search(spec.id) == null:
 		return false
-	if spec.name.strip_edges().is_empty() or spec.name.length() > 16 or spec.name.contains("\n"):
+	if spec.name.strip_edges().is_empty() or spec.name.length() > 16 or spec.name.contains("\n") or spec.name.contains("\r"):
 		return false
 	if not _integer(spec.get("size"), 32, 128):
 		return false
 	if not spec.get("poses") is Dictionary or not spec.poses.has("站立") or not spec.get("attacks") is Dictionary:
 		return false
-	var labels: Dictionary = {}
-	for group: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(TEMPLATE + "fighter.json")).actions.values():
-		labels.merge(group)
+	var labels: Dictionary = catalog.actions
 	var extended: bool = spec.format != FORMAT
 	var keys := ["format", "template", "size", "id", "name", "poses", "attacks"]
 	if extended:
@@ -124,7 +128,7 @@ func _parse_header(source: String) -> bool:
 		if key not in keys:
 			error = "Unsupported character field: " + key.left(32)
 			return false
-	var allowed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEMPLATE + "combat.json")).attacks
+	var allowed: Dictionary = catalog.damage
 	if spec.format == FORMAT_V3:
 		var validator := MoveValidator.new()
 		if not validator.validate(spec, labels, allowed):
@@ -175,10 +179,10 @@ func _validate_visuals(spec: Dictionary) -> bool:
 	for label in overlays:
 		error = "Invalid overlays: " + str(label).left(24)
 		var tracks: Variant = overlays[label]
-		if not spec.poses.has(label) or not tracks is Array or tracks.size() > 8:
+		if not catalog.actions.has(label) or not spec.poses.has(label) or not tracks is Array or tracks.size() > 8:
 			return false
 		for track in tracks:
-			if not track is Dictionary or track.size() != 6 or not _integer(track.get("start"), 0, 600):
+			if not track is Dictionary or track.size() != 6 or not _integer(track.get("start"), 0, mini(600, int(catalog.actions[label].frames) - 1)):
 				return false
 			if not _integer(track.get("step"), 1, 30) or not _integer(track.get("size"), 1, 256):
 				return false

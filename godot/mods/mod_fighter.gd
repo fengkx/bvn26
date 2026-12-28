@@ -18,7 +18,7 @@ var hit_specs: Dictionary = {}
 func _ready() -> void:
 	moves = pack.data.get("moves", {})
 	hit_specs = pack.data.get("hits", {})
-	default_portrait = pack.portrait()
+	default_portrait = pack.icon
 	super_portrait = default_portrait
 	for label in CharacterPack.SUPERS:
 		if pack.data.get("portraits", {}).has(label) or pack.data.get("cutins", {}).has(label):

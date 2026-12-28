@@ -32,12 +32,14 @@ catalog.json lists nominal label lengths and hits as [attack key, first age, las
 
 ## V3
 
+Run `python3 scripts/character.py init ../comet --format v3 --id studio.comet --name Comet` for an editable example. See [move recipes](recipes.md) for tuning, grab timing and sound. Use `python3 scripts/character.py moves zh2` for the available window and template damage.
+
 Set format to bvn26.character.v3, grid to 4 or 8 and assets to a list of up to 24 simple PNG and WAV filenames beside fighter.json. Omit atlas.png from assets. The CLI writes the same length-prefixed JSON, then atlas.png and each asset in list order, each preceded by a little-endian uint32 byte length. WAV input must be mono PCM16 at 22050 Hz, at most 10 seconds. The pack stores raw PCM. Total limit 16 MiB, PNG limit 4 MiB per file, extra PNG sides up to 4096 and total pixels at most 14680064.
 
 Consult the fields section of catalog.json for all supported properties. A trailing question mark denotes an optional key. Arrays are tuples, list means 1–64 entries, numeric ranges are inclusive. All ages refer to the original local action timeline.
 
 - moves maps pose labels to move objects. skip contains ordered [from, to] forward jumps. transition is [age, target] for a later configured action or 站立. Check costs, freeze release, movement, cancels and hit events before jumping.
-- hits maps attack keys to hit objects. box is [left, top, width, height] relative to feet, forward and down positive. window is [label, first, exclusive end] within the template's live attack. impulse is [horizontal, vertical]. disabled suppresses the source attack.
+- hits maps attack keys to hit objects. box is [left, top, width, height] relative to feet, forward and down positive. window is [label, first, exclusive end] within the action. It must intersect a live interval for this key and label. Only overlapping frames can hit. Other labels sharing this key lose its hit when a window is specified. impulse is [horizontal, vertical]. disabled suppresses the source attack.
 - grab has [open, close) active frames, a release frame and end frame, reach [start, end, initial x, final x], box relative to the moving origin, pull distance, stun in milliseconds, damage [catch, throw] and impulse. The optional tether uses a 2×2 tip sheet, 4×1 base, pivots and edge coordinates in thousandths of a tile, and pixel anchors.
 - audio uses [age, wav filename] pairs. mute_template suppresses template audio. cutins maps super labels to [png filename, columns, rows, cell, inset]. sprite uses [age, cell] keys on a one-row sheet. beam and marker reference hit boxes. wave uses [time offset, x, y, switch age, initial radius, final radius]. shower uses a particle sheet and references a hit box. replace_effects hides template effects. impact selects a contact effect globally or per hit.
 

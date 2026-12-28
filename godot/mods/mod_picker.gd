@@ -1,5 +1,6 @@
 extends HBoxContainer
 
+const LocalRoster := preload("res://mods/local_roster.gd")
 const CharacterPack := preload("res://mods/character_pack.gd")
 const MAX_PACKS := 8
 var game: Control
@@ -47,11 +48,11 @@ func _button() -> Button:
 
 
 func _process(_delta: float) -> void:
-	visible = is_instance_valid(game) and game.can_pick_mods() and game.character_selection.can_edit_mods()
+	visible = is_instance_valid(game) and LocalRoster.can_pick(game) and game.character_selection.can_edit_mods()
 
 
 func available_packs() -> Array:
-	return packs if game.can_pick_mods() else []
+	return packs if LocalRoster.can_pick(game) else []
 
 
 func capacity() -> int:
@@ -60,12 +61,12 @@ func capacity() -> int:
 
 func activate(active: Array) -> void:
 	packs = active
-	if game.can_pick_mods():
+	if LocalRoster.can_pick(game):
 		game.character_selection.refresh_mods()
 
 
 func pick_at(event: InputEventMouseButton) -> void:
-	if not game.local_mods_allowed() or packs.is_empty() or not event.pressed or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+	if not LocalRoster.local_mode(game) or packs.is_empty() or not event.pressed or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
 	if game.session.root_label == "选人画面":
 		var menu: CharacterSelection = game.character_selection

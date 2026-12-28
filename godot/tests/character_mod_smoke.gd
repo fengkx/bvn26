@@ -1,5 +1,6 @@
 extends SceneTree
 
+const LocalRoster := preload("res://mods/local_roster.gd")
 const Pack := preload("res://mods/character_pack.gd")
 const Custom := preload("res://mods/mod_fighter.gd")
 const Impact := preload("res://mods/mod_impact.gd")
@@ -98,7 +99,7 @@ func _check_local_modes(game, pack: Pack) -> void:
 	for mode in [2, 4, 1]:
 		game._goto_menu()
 		game._goto_character_selection(mode)
-		assert(game.can_pick_mods() and menu.can_edit_mods())
+		assert(LocalRoster.can_pick(game) and menu.can_edit_mods())
 		assert(menu.cards.size() == 43)
 		for phase in 2:
 			assert(menu.phase == phase)
@@ -148,12 +149,33 @@ func _check_portable_moves() -> void:
 	assert(pack.decode(bytes), pack.error)
 	assert(pack.sounds.is_empty() and pack.textures.size() == 1)
 	assert(pack.data.moves["砍1"].beam.hit == "k1")
-	for bad in [{"assets": ["../other.wav"]}, {"assets": ["script.gd"]},
+	for bad in [{"hits": {"k1": {"window": ["招2", 9, 13]}}},
+			{"hits": {"k1": {"window": ["砍1", 0, 4]}}},
+			{"assets": ["../other.wav"]}, {"assets": ["script.gd"]},
 			{"hits": {"k1": {"box": [0, -1, 0, 12]}}}, {"moves": {"砍1": {"skip": [[4, 2]]}}},
 			{"moves": {"砍1": {"audio": [[0, "missing.wav"]]}}}, {"moves": {"砍1": {"script": "run"}}}]:
 		var invalid := spec.duplicate(true)
 		invalid.merge(bad, true)
 		assert(not Pack.new()._parse_header(JSON.stringify(invalid)))
+
+
+func _check_selection_snapshot(game, pack: Pack) -> void:
+	var selected := [pack, null]
+	var roster := LocalRoster.new(selected)
+	selected[0] = null
+	var ids := [pack.id, "一护"]
+	assert(roster.resolve_labels(ids, game._selection_id_for_resource) == ["鸣人", "一护"])
+	assert(ids[0] == pack.id and roster.portraits() == [pack.icon, null])
+	assert(LocalRoster.can_pick(game))
+	game.set_meta("online_modal_open", true)
+	assert(not LocalRoster.can_pick(game))
+	game.remove_meta("online_modal_open")
+	game.input_recording_path = "user://sample.json"
+	assert(not LocalRoster.available(game))
+	game.input_recording_path = ""
+	game.match_input.playback = true
+	assert(not LocalRoster.available(game))
+	game.match_input.playback = false
 
 
 func _run() -> void:
@@ -179,6 +201,7 @@ func _run() -> void:
 	game._goto_character_selection(3)
 	await process_frame
 	await process_frame
+	_check_selection_snapshot(game, decoded)
 	var picker = surface.mod_picker
 	assert(picker.visible and picker.packs.is_empty())
 	var base_cards: Array = game.character_selection.cards.duplicate(true)
@@ -227,7 +250,7 @@ func _run() -> void:
 	menu.tick({"confirm": true}, {"confirm": true})
 	await create_timer(0.65).timeout
 	assert(game.session.root_label == "地图")
-	assert(game._pending_mods == [picker.packs[0], null])
+	assert(game._pending_roster.portraits() == [picker.packs[0].icon, null])
 	assert(not game.arm_input_recording("user://test.json").is_empty())
 	await game._on_map_confirmed(game.map_selection.selected_stage())
 	assert(game.naruto is Custom and not game.ichigo is Custom)

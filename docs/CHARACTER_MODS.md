@@ -22,7 +22,7 @@ Godot 移植版的所有本地模式都支持角色 Mod。原版 Flash、联机�
 
 > 使用 $bvn-character，做一个原创角色「橘子汽水」，ID 是 soda.orange。橙色短腿机器人，待机时瓶盖上下弹。J 是瓶盖拳，下 + U 吐气泡，上 + I 有橙子特写，下 + I 落地溅出三朵水花。保留模板按键和耗气。请画好动作，检查后交付可导入的 .bvnchar、可编辑的源目录和出招表。告诉我哪些实际进游戏试过。
 
-星豆演示 v2 的图集、特效、必杀特写和攻击距离。需要改变出招速度、判定、抓取或语音时，参考[奶蛙 v3 示例](NAIWA_V1.md)。两个版本共用模板按键和战斗控制器。
+星豆演示 v2 的图集、特效、必杀特写和攻击距离。要改前摇、判定、抓取或语音，可以直接用下面的 [v3 起步模板](#v3-自定义招式)。两者都只支持 `minren` 模板，沿用它的按键、消耗、基础动作和战斗控制器。制作新角色无需修改游戏、登记 ID 或安装 Godot。
 
 ## 自己动手，先改第一拳
 
@@ -87,21 +87,44 @@ python3 scripts/character.py pack ../orange ../orange.bvnchar
 
 ## v3 自定义招式
 
-沿用 v2 的基础字段，将 format 改为 `bvn26.character.v3`。grid 为 4 或 8，assets 列出同目录内所有附加 PNG 和 WAV 的文件名。atlas.png 自动打包，不用重复列入。下面是合并进已有 8 × 8 角色配置的片段，要求 poses 已定义「招2」。
+在 `bvn-character` 文件夹执行以下命令。使用新目录，避免覆盖前面做好的角色。
 
-~~~json
-{
-  "format": "bvn26.character.v3",
-  "grid": 8,
-  "assets": [],
-  "hits": {"zh2": {"window": ["招2", 11, 15], "box": [14, -52, 166, 25], "impact": "flash"}},
-  "moves": {"招2": {"skip": [[3, 8]], "beam": {"hit": "zh2", "origin": [0, -44], "color": "22ff74"}}}
-}
+~~~sh
+python3 scripts/character.py init ../comet --format v3 --id studio.comet --name 彗星
+python3 scripts/character.py moves 招2
+python3 scripts/character.py moves k1
+python3 scripts/character.py check ../comet
+python3 scripts/character.py pack ../comet ../comet.bvnchar
 ~~~
+
+把 `comet.bvnchar` 导入 Training，先试下 + U。起步版借用星豆的图集，用蓝色光束演示缩短前摇、修改攻击框、同步命中反馈。换上自己的素材后再发布。已做好的 v2 源文件也能升级，先备份，将 format 改为 `bvn26.character.v3`，加上 `"grid": 8` 和 `"assets": []`，再按需添加字段。v3 支持 4 × 4 和 8 × 8 图集。
+
+### 读懂一次下 + U
+
+运行 `moves` 列出全部动作。加动作名可以查攻击键，加攻击键可以反查共用它的动作。输出的伤害来自原模板，角色包可以覆盖。查询「招2」可见：
+
+~~~text
+招2 (60 frames)
+  zh2  base damage 20  active 9..45  window ["招2", 9, 46]
+~~~
+
+模板从第 9 帧到第 45 帧有判定。工具已把末帧加一，右边的 window 可直接复制。打开新生成的 fighter.json，对照[起步配置](../skills/bvn-character/assets/starter/v3.json)逐项调试。配置片段按攻击键或动作名合并，保留其他招式。
+
+| 想调整什么 | 在哪里改 | 验证方式 |
+| --- | --- | --- |
+| 更快出手 | `moves.招2.skip` 中的 `[3, 8]` 从第 3 帧跳到第 8 帧 | 去掉 skip 做一次对照。后面的数字仍按原动作帧填写 |
+| 有效时间 | `hits.zh2.window` 为 `["招2", 11, 15]` | 只保留第 11、12、13、14 帧。不能凭空加判定 |
+| 打得更远 | `hits.zh2.box` 为 `[14, -42, 120, 20]`，把宽度 120 改成 156 | 前端从 134 移到 170。光束跟随攻击框，另将 `overlays.招2[0].x` 调到 170 让星光留在前端 |
+| 改伤害或颜色 | `attacks.zh2.damage`、`moves.招2.beam.color` 和 `hits.zh2.color` | 依次检查命中伤害、出招光束、击中瞬间的闪光。防御和连击会影响实际扣血 |
+
+每次调完重新 check、pack、导入。用相同高度测试近身、刚好打到和远一步挥空，再交换左右。window 对同一攻击键的其他动作也有限制，例如给 k1 加上仅适用「砍1」的 window 会让「砍2」失去 k1 判定。只改第一拳画面时用 overlays。
+
+### 扩展动作
 
 - `moves` 以动作名为键，帧号从该动作第 0 帧开始。skip 按顺序列出向前跳转的起点和目标。transition 是 [帧号, 后续动作名]，只能进入模板中更靠后的已配置动作或站立。请避开耗气、命中、解除定身和控制器切换帧。
 - `hits` 以攻击键为索引。window 是 [动作名, 首帧, 结束帧]，不含结束帧，只能在模板已有判定期间生效。box 是 [左边, 顶边, 宽, 高]，以脚底为原点，向前和向下为正，随朝向镜像。box 优先于 reach。impulse 为 [水平, 垂直]，disabled 可关闭模板攻击。
-- `grab` 在指定动作上启用抓取，open 到 close 之间尝试命中，release 时追加甩投，end 结束绘制。可用 tether 绑定伸缩图层。实际参数见[示例配置](../examples/naiwa/fighter.json)。
+- `grab` 在指定动作上启用抓取，open 到 close 之间尝试命中，release 时追加甩投，end 结束绘制。可用 tether 绑定伸缩图层。可复制的无附图抓取示例见 [Skill 招式配方](../skills/bvn-character/references/recipes.md)。
+- `assets` 按文件名列出同目录的附加 PNG 和 WAV，不重复列 atlas.png。文件名主体只用英文字母、数字、短横线和下划线，最长 48 字符，扩展名小写。
 - `audio` 是 [帧号, WAV 文件名] 的列表。mute_template 关闭角色原音。cutins 按必杀动作配置 [PNG 文件名, 列数, 行数, 格号, 内缩像素]。sprite、beam、marker、wave、swing、text 和 shower 控制演出，impact 控制命中反馈。特效不会独立造成伤害。
 - 单包最多 16 MiB，附加资源最多 24 个，单张 PNG 最多 4 MiB。主图每边最多 2048，附图每边最多 4096，合计最多 14 × 1024 × 1024 像素。WAV 为 22050 Hz、16 位单声道 PCM，每段最多 10 秒。包内没有可执行脚本。可用字段和数值上限见[动作表](../skills/bvn-character/references/catalog.json)中的 fields。
 - 网页导入与内置示例 ID 相同的包后，点击「应用」即可试用。移除本地版本可恢复内置包。两个外部包仍需不同 ID。旧版依赖专属预设的包缺少所需资源，需要按 v3 补齐后重新打包。
@@ -123,6 +146,7 @@ python3 scripts/character.py pack ../orange ../orange.bvnchar
 
 - **同名包无法导入**。游戏按 id 去重。网页里先移除旧包再选新文件，也可以刷新后重新导入，或者给对照版换个 id。改 name 无效。
 - **检查提示 empty cell 21**。第 21 格全透明。补画这一格，或把指向它的编号改成有图的格子。
+- **提示 no overlap**。运行 `moves 攻击键`，核对动作名和有效帧。窗口须与至少一段原判定相交，且不能超出该动作长度。
 - **看见特效却打不中**。先查动作表的 hits，再检查双方距离、高度和防御。特效的 size 和 x 不会扩大攻击框。
-- **旧包能用，新包报错**。确认使用支持 v2 的版本。v1 是 4 × 4 图集，切换到 8 × 8 时要按格号重新排图，同时去掉 style、cutin、giant_hand 和 laugh_actions。
+- **旧包能用，新包报错**。确认游戏支持包的版本。v1 是 4 × 4 图集，切换到 8 × 8 时要按格号重新排图，同时去掉 style、cutin、giant_hand 和 laugh_actions。
 - **准备分享**。分别用 P1、P2 检查朝向，试一次同选、挥空、防御、受击、必杀和返回选人。给玩家发 .bvnchar，给共同作者另发包含 fighter.json 和全部素材的源目录。分享前确认素材允许分发。
