@@ -80,6 +80,12 @@
 
 ---
 
+## 自制角色
+
+单人闯关、VS COM、VS MODE 和 Training 都支持[角色 Mod](docs/CHARACTER_MODS.md)。在网页工具栏打开「角色 Mod」，勾选奶蛙或导入[星豆示例](examples/starbot.bvnchar)。作者可从 [v3 招式教程](docs/CHARACTER_MODS.md#v3-自定义招式) 起步，或把 [bvn-character Skill](skills/bvn-character/SKILL.md) 整个目录交给 AI。无需修改游戏代码。
+
+运行 `python3 tools/build_character_kit.py` 可生成独立制作包 `dist/bvn-mod-kit.zip` 和 Skill `dist/bvn-character.zip`。维护加载器、更新动作数据或增加通用能力时，参阅[角色 Mod 接入与验证](docs/CHARACTER_MOD_RUNTIME.md)。
+
 ## 参与开发
 
 本项目基于原生 **Godot 4.7.2 + WebAssembly** 构建，本地运行、Web 导出、资料校验、联机房间服务与普通 2.6 基准等技术文档均收录在独立目录：

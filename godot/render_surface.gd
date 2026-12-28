@@ -20,6 +20,7 @@ const IOS_WEB_MAX_SAMPLE_GRID: int = 2
 var source_viewport: SubViewport
 var presentation: TextureRect
 var game: Control
+var mod_picker := preload("res://mods/mod_picker.gd").new()
 var online_lobby: OnlineLobby
 var sample_grid: int = 4
 var web_raster_pixel_budget: int = 0
@@ -69,6 +70,7 @@ func _ready() -> void:
 	online_lobby.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	online_lobby.z_index = 1000
 	add_child(online_lobby)
+	add_child(mod_picker)
 	online_lobby.configure(self, game)
 	if OS.has_feature("web") and JavaScriptBridge.eval("typeof window.bvnTouchRegister === 'function'"):
 		add_child(preload("res://web_touch_input.gd").new())
@@ -78,6 +80,9 @@ func _create_game_scene(presentation_only: bool = false) -> Control:
 	var scene: Control = preload("res://main.tscn").instantiate()
 	if presentation_only: scene.prepare_presentation_only()
 	source_viewport.add_child(scene)
+	mod_picker.game = scene
+	if not presentation_only:
+		scene.character_selection.loaded_mods = mod_picker.available_packs
 	scene.session.render_quality_changed.connect(apply_quality)
 	apply_quality(scene.session.render_quality)
 	return scene
@@ -152,6 +157,10 @@ func _input(event: InputEvent) -> void:
 			return
 		# Events already use the root's logical canvas coordinates. The child
 		# viewport exposes the same coordinates regardless of raster resolution.
+		if mod_picker.visible and event is InputEventMouse and mod_picker.get_global_rect().has_point(event.position):
+			return
+		if event is InputEventMouseButton:
+			mod_picker.pick_at(event)
 		source_viewport.push_input(event, true)
 
 

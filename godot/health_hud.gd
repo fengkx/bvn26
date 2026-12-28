@@ -129,7 +129,18 @@ func _draw() -> void:
 			for point: Array in spec["mask"]:
 				var vertex := Vector2(point[0], point[1])
 				points.append(vertex)
-				uv.append((inverse * vertex) / texture.get_size())
+				if texture is AtlasTexture:
+					uv.append(vertex)
+				else:
+					uv.append((inverse * vertex) / texture.get_size())
+			if texture is AtlasTexture:
+				var bounds := Rect2(points[0], Vector2.ZERO)
+				for vertex in points:
+					bounds = bounds.expand(vertex)
+				for i in uv.size():
+					var unit := (points[i] - bounds.position) / bounds.size
+					uv[i] = (texture.region.position + texture.region.size * unit) / texture.atlas.get_size()
+				texture = texture.atlas
 			draw_set_transform_matrix(transform_matrix)
 			draw_polygon(points, PackedColorArray([Color.WHITE]), uv, texture)
 		elif int(part.character_id) == 1813 and (countdown != null or not presentation_countdown.is_empty()):
